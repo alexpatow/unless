@@ -26,11 +26,11 @@ impl Graph {
             return Err(Error::Invalid("supply a search query".into()));
         }
         let mut hits = Vec::new();
-        for edit in &self.edits {
+        for entry in &self.edits {
             if hits.len() == limit {
                 break;
             }
-            if let Edit::Claim { key, .. } = edit
+            if let Edit::Claim { key, .. } | Edit::Decision { key, .. } = &entry.edit
                 && let Some(hit) = self.find(key, &terms, false)?
             {
                 hits.push(hit);
@@ -122,7 +122,7 @@ impl Graph {
                 for &i in &self.history[id] {
                     if let Edit::Undercut {
                         source, rationale, ..
-                    } = &self.edits[i]
+                    } = &self.edits[i].edit
                     {
                         check(
                             "undercut",
