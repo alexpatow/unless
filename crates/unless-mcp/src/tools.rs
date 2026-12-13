@@ -266,13 +266,11 @@ impl Server {
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
-        let mut info = Implementation::new("unless-mcp", env!("CARGO_PKG_VERSION"))
+        let info = Implementation::new("unless-mcp", env!("CARGO_PKG_VERSION"))
             .with_title("Unless")
+            .with_website_url(env!("CARGO_PKG_HOMEPAGE"))
             .with_description(env!("CARGO_PKG_DESCRIPTION"))
             .with_icons(vec![ICON.clone()]);
-        if let Some(host) = &self.host {
-            info = info.with_website_url(format!("https://{host}/"));
-        }
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(info)
             .with_instructions(concat!(

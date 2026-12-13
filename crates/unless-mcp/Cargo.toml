@@ -1,5 +1,6 @@
 [package]
 name = "unless-mcp"
+homepage = "https://unless-docs.vercel.app/"
 description = "Track the evidence behind a decision. See what needs to be true and which conclusions still hold when the evidence changes."
 version.workspace = true
 edition.workspace = true

@@ -77,12 +77,13 @@ async fn server_identity_matches_its_public_page_and_both_discovery_methods() {
     let hello = value(call(&app, &token, init).await).await;
     let info = &hello["result"]["serverInfo"];
     assert_eq!(info["title"], "Unless");
-    assert_eq!(info["websiteUrl"], format!("https://{HOST}/"));
+    assert_eq!(info["websiteUrl"], env!("CARGO_PKG_HOMEPAGE"));
     let home = get_path(&app, "/", "").await;
     assert_eq!(home.status(), StatusCode::OK);
     let html = String::from_utf8(to_bytes(home.into_body(), 8192).await.unwrap().to_vec()).unwrap();
     assert!(html.contains(info["description"].as_str().unwrap()));
     assert!(html.contains(RESOURCE));
+    assert!(html.contains(&format!("{}docs/mcp/", env!("CARGO_PKG_HOMEPAGE"))));
     let icon = &info["icons"][0];
     assert_eq!(icon["mimeType"], "image/png");
     assert_eq!(icon["sizes"], json!(["96x96"]));

@@ -55,6 +55,7 @@ async fn about(server: Inject<Server>) -> Response {
         "unless::about",
         data! {
             description => env!("CARGO_PKG_DESCRIPTION"),
+            homepage => env!("CARGO_PKG_HOMEPAGE"),
             host => server.host.as_deref(),
         },
     );

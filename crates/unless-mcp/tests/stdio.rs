@@ -31,6 +31,7 @@ impl Client {
         );
         assert_eq!(init["serverInfo"]["name"], "unless-mcp");
         assert_eq!(init["serverInfo"]["title"], "Unless");
+        assert_eq!(init["serverInfo"]["websiteUrl"], env!("CARGO_PKG_HOMEPAGE"));
         assert_eq!(
             init["serverInfo"]["description"],
             env!("CARGO_PKG_DESCRIPTION")

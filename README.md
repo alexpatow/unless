@@ -2,6 +2,8 @@
 
 Unless is a Rust library that tracks why you made a decision. Change one piece of evidence and it shows you which conclusions still hold.
 
+[Getting started](https://unless-docs.vercel.app/docs/getting-started/) · [Examples](https://unless-docs.vercel.app/examples/) · [Rust API](https://unless-docs.vercel.app/api/unless/) · [MCP guide](https://unless-docs.vercel.app/docs/mcp/)
+
 ## Try it
 
 ```sh
