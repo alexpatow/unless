@@ -18,7 +18,13 @@
     <h1>Connect to Unless?</h1>
     <p>{{ about }}</p>
     {% if warning %}<strong>{{ warning }}</strong>{% endif %}
-    <p>This app will be able to read your decision history, add evidence and withdraw or restore reasons.</p>
+    <p>Connecting as <b>{{ member }}</b> gives the app access to your workspaces and their history.</p>
+    <ul>
+      {% for space in workspaces %}
+      <li>{{ space.name }} ({{ space.role }})</li>
+      {% endfor %}
+    </ul>
+    <p>Editors can add evidence, change their own reasons and record decisions. Readers can inspect the graph. Access follows your membership, including future changes.</p>
     <form action="/oauth/authorize" method="post">
       {% for name, value in hidden %}
       <input type="hidden" name="{{ name }}" value="{{ value }}">

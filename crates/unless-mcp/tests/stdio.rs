@@ -78,7 +78,7 @@ impl Client {
 fn cern(command: &mut Command) {
     let mut client = Client::connect(command);
     let list = client.call("tools/list", json!({}));
-    assert_eq!(list["tools"].as_array().unwrap().len(), 10);
+    assert_eq!(list["tools"].as_array().unwrap().len(), 14);
     let edit = json!({"expected_revision":0,"edits":[
         {"op":"claim","key":"particle","text":"A new particle near 125–126 GeV"},
         {"op":"reason","claim":"particle","key":"atlas","side":"for","source":"ATLAS · arXiv:1207.7214"},
@@ -130,6 +130,7 @@ fn stdio_survives_restart() {
     let dir = tempdir().unwrap();
     cern(
         Command::new(env!("CARGO_BIN_EXE_unless-mcp"))
+            .env_remove("UNLESS_ACCESS")
             .env("UNLESS_DB", dir.path().join("test.sqlite3")),
     );
 }
@@ -137,6 +138,7 @@ fn stdio_survives_restart() {
 #[test]
 #[ignore = "requires the local Docker image"]
 fn docker_survives_restart() {
+    const IMAGE: &str = "unless-mcp:local";
     let volume = Command::new("docker")
         .args(["volume", "create"])
         .output()
@@ -145,16 +147,58 @@ fn docker_survives_restart() {
     let name = String::from_utf8(volume.stdout).unwrap();
     let name = name.trim();
     let result = std::panic::catch_unwind(|| {
-        cern(Command::new("docker").args([
-            "run",
-            "--rm",
-            "-i",
-            "--network",
-            "none",
-            "-v",
-            &format!("{name}:/data"),
-            "unless-mcp:local",
-        ]));
+        let run = || {
+            let mut command = Command::new("docker");
+            command.args([
+                "run",
+                "--rm",
+                "-i",
+                "--network",
+                "none",
+                "-v",
+                &format!("{name}:/data"),
+            ]);
+            command
+        };
+        cern(run().arg(IMAGE));
+        // The anonymous stdio graph must be invisible to both members.
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("test.access.json");
+        let config = json!({
+            "members":[{"id":"github:01","name":"Ada"},{"id":"github:02","name":"Ravi"}],
+            "workspaces":[{"id":"lab","name":"Lab","kind":"team",
+                           "editors":["github:01"],"readers":["github:02"]}]
+        });
+        std::fs::write(&file, config.to_string()).unwrap();
+        let connect = |member| {
+            Client::connect(run().args([
+                "-v",
+                &format!("{}:/access.json:ro", file.display()),
+                "-e",
+                "UNLESS_ACCESS=/access.json",
+                IMAGE,
+                "/usr/local/bin/unless-mcp",
+                "--member",
+                member,
+            ]))
+        };
+        let mut ada = connect("github:01");
+        assert_eq!(ada.tool("list_claims", json!({}))["revision"], 0);
+        ada.tool(
+            "apply_edits",
+            json!({"workspace":"lab","expected_revision":0,
+            "edits":[{"op":"decision","key":"review","text":"Review the evidence"}]}),
+        );
+        ada.close();
+        let mut ravi = connect("github:02");
+        assert_eq!(ravi.tool("list_claims", json!({}))["revision"], 0);
+        let review = ravi.tool("review_decisions", json!({"workspace":"lab"}));
+        assert_eq!(review["decisions"][0]["author"]["name"], "Ada");
+        assert_eq!(
+            ravi.tool("review_decisions", json!({"workspace":"lab","mine":true}))["decisions"],
+            json!([])
+        );
+        ravi.close();
     });
     let cleanup = Command::new("docker")
         .args(["volume", "rm", name])

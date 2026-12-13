@@ -10,5 +10,6 @@
 
 *.sqlite3
 *.sqlite3-*
+*.access.json
 
 /render.yaml

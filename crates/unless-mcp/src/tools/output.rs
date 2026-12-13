@@ -24,6 +24,8 @@ pub fn error(err: &Error, revision: Option<usize>) -> Value {
             "revision_conflict"
         }
         Error::RequestConflict => "request_id_conflict",
+        Error::UnknownCitation => "unknown_citation",
+        Error::NotAuthor(_) => "not_author",
         Error::Revision(n) => {
             result["revision"] = json!(n);
             "unknown_revision"
@@ -86,12 +88,13 @@ pub fn event(change: &Change, audit: bool) -> Value {
     result["to"] = json!(change.after.claim.standing);
     result["example_path"] = json!(change.path);
     result["branches"] = json!(paths);
-    let edit = json!(change.edit);
-    result["cause"] = edit["op"].clone();
+    result["cause"] = json!(change.edit.operation());
+    result["author"] = json!(change.origin.author);
+    result["recorded_at"] = json!(change.origin.recorded_at);
     if audit {
         result["before"] = json!(change.before);
         result["after"] = json!(change.after);
-        result["edit"] = edit;
+        result["edit"] = json!(change.edit);
         result["path"] = json!(change.path);
     }
     result

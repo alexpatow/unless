@@ -1,21 +1,23 @@
+mod workspaces;
 use super::*;
+use axum::http::StatusCode;
 use axum::response::Response;
-use axum::{Router, http::StatusCode};
 use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
+use laravel::auth::social;
 use serde_json::Value;
 use serde_json::json;
 use tower::ServiceExt;
-use unless_sqlite::Store;
 use url::form_urlencoded::Serializer;
 
 const HOST: &str = "unless.example.org";
-const OWNER: &str = "github:1234";
+const ADA: &str = "github:1234";
 
-async fn call(app: &Router, token: &str, message: Value) -> Response {
+async fn call(app: &Application, token: &str, message: Value) -> Response {
     app.clone()
+        .into_router()
         .oneshot(
             Request::post("/mcp")
                 .header("host", HOST)
@@ -38,11 +40,16 @@ async fn value(res: Response) -> Value {
 
 const RESOURCE: &str = "https://unless.example.org/mcp";
 
-async fn setup(owner: &str) -> Router {
+async fn setup(subject: &str) -> Application {
+    let config = json!({"members":[{"id":subject,"name":"Ada"}]});
+    setup_with(config).await
+}
+
+async fn setup_with(config: Value) -> Application {
+    let directory = Directory::parse(Path::new(":memory:"), &config.to_string()).unwrap();
     let app = application(
-        Store::open(":memory:").unwrap(),
         HOST.into(),
-        auth::Owner::parse(owner.to_owned()).unwrap(),
+        Accounts::new(directory),
         sqlx::sqlite::SqliteConnectOptions::new()
             .filename(":memory:")
             .shared_cache(true),
@@ -50,11 +57,12 @@ async fn setup(owner: &str) -> Router {
     .await
     .unwrap();
     app.boot().await.unwrap();
-    app.into_router()
+    app
 }
 
-async fn get_path(app: &Router, path: &str, token: &str) -> Response {
+async fn get_path(app: &Application, path: &str, token: &str) -> Response {
     app.clone()
+        .into_router()
         .oneshot(
             Request::get(path)
                 .header("host", HOST)
@@ -69,7 +77,7 @@ async fn get_path(app: &Router, path: &str, token: &str) -> Response {
 #[tokio::test]
 async fn server_identity_matches_its_public_page_and_both_discovery_methods() {
     use base64::{Engine, engine::general_purpose::STANDARD};
-    let app = setup(OWNER).await;
+    let app = setup(ADA).await;
     let token = authorize(&app).await.unwrap();
     let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
         "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}
@@ -120,12 +128,12 @@ async fn server_identity_matches_its_public_page_and_both_discovery_methods() {
 
 #[tokio::test]
 async fn tools_have_titles_and_identify_the_only_write() {
-    let app = setup(OWNER).await;
+    let app = setup(ADA).await;
     let token = authorize(&app).await.unwrap();
     let list = json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}});
     let result = value(call(&app, &token, list).await).await;
     let tools = result["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 12);
+    assert_eq!(tools.len(), 14);
     for tool in tools {
         assert!(tool["title"].as_str().is_some_and(|s| !s.is_empty()));
         assert_eq!(
@@ -137,8 +145,8 @@ async fn tools_have_titles_and_identify_the_only_write() {
 }
 
 #[tokio::test]
-async fn requires_owner_and_bearer() {
-    let app = setup(OWNER).await;
+async fn requires_membership_and_bearer() {
+    let app = setup(ADA).await;
     let metadata =
         value(get_path(&app, "/.well-known/oauth-protected-resource/mcp", "").await).await;
     assert_eq!(metadata["resource"], RESOURCE);
@@ -174,8 +182,9 @@ fn cookie(res: &Response) -> String {
         .join("; ")
 }
 
-async fn send(app: &Router, builder: axum::http::request::Builder, body: String) -> Response {
+async fn send(app: &Application, builder: axum::http::request::Builder, body: String) -> Response {
     app.clone()
+        .into_router()
         .oneshot(
             builder
                 .header("host", HOST)
@@ -187,7 +196,14 @@ async fn send(app: &Router, builder: axum::http::request::Builder, body: String)
         .unwrap()
 }
 
-async fn authorize(app: &Router) -> std::result::Result<String, StatusCode> {
+async fn authorize(app: &Application) -> std::result::Result<String, StatusCode> {
+    authorize_as(app, "1234").await
+}
+
+async fn authorize_as(app: &Application, id: &str) -> std::result::Result<String, StatusCode> {
+    let _mock = app
+        .scope(async || social::fake().with(social::Provider::GITHUB, social::User::fake(id)))
+        .await;
     let callback = "https://example.org/cb";
     let verifier = "a-pkce-verifier-that-is-long-enough-to-be-valid-0123456789";
     let registration = json!({"client_name":"Research","redirect_uris":[callback],"token_endpoint_auth_method":"none"});
@@ -297,7 +313,7 @@ fn request(name: &str, args: Value) -> Value {
     json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":name,"arguments":args}})
 }
 
-async fn tool(app: &Router, token: &str, name: &str, args: Value) -> Value {
+async fn tool(app: &Application, token: &str, name: &str, args: Value) -> Value {
     let res = value(call(app, token, request(name, args)).await).await;
     let result = &res["result"];
     assert_eq!(result["isError"], false, "{res}");
@@ -309,7 +325,7 @@ async fn tool(app: &Router, token: &str, name: &str, args: Value) -> Value {
 
 #[tokio::test]
 async fn citations_preserve_the_explanation_at_search_time() {
-    let app = setup(OWNER).await;
+    let app = setup(ADA).await;
     let token = authorize(&app).await.unwrap();
     let edit = json!({"expected_revision":0,"edits":[
         {"op":"claim","key":"particle","text":"A new particle"},
@@ -324,7 +340,8 @@ async fn citations_preserve_the_explanation_at_search_time() {
     assert_eq!(tool(&app, &token, "apply_edits", edit).await["revision"], 2);
     let search = tool(&app, &token, "search", json!({"query":"atlas particle"})).await;
     let hit = &search["results"][0];
-    assert_eq!(hit["url"], "https://unless.example.org/claims/1-2");
+    let path = format!("/claims/{}", hit["id"].as_str().unwrap());
+    assert_eq!(hit["url"], format!("https://{HOST}{path}"));
     assert_eq!(hit["metadata"]["claim"], "particle");
     assert_eq!(hit["metadata"]["matches"][0]["field"], "direct");
     tool(
@@ -340,13 +357,10 @@ async fn citations_preserve_the_explanation_at_search_time() {
     assert_eq!(snapshot["standing"], "Supported");
     assert_eq!(snapshot["revision"], 2);
     assert_eq!(
-        get_path(&app, "/claims/1-2", "").await.status(),
+        get_path(&app, &path, "").await.status(),
         StatusCode::UNAUTHORIZED
     );
-    assert_eq!(
-        value(get_path(&app, "/claims/1-2", &token).await).await,
-        fetched
-    );
+    assert_eq!(value(get_path(&app, &path, &token).await).await, fetched);
 }
 
 #[tokio::test]
@@ -368,7 +382,7 @@ async fn social_login_uses_the_canonical_callback_for_each_provider() {
 
 #[tokio::test]
 async fn condition_forms_and_chat_fallback_are_read_only() {
-    let app = setup(OWNER).await;
+    let app = setup(ADA).await;
     let token = authorize(&app).await.unwrap();
     let mut args = json!({
         "decision":{"key":"trip","text":"Book the expedition"},
@@ -377,6 +391,8 @@ async fn condition_forms_and_chat_fallback_are_read_only() {
     });
     let fallback = tool(&app, &token, "draft_conditions", args.clone()).await;
     assert_eq!(fallback["status"], "needs_clarification");
+    assert_eq!(fallback["workspace"], "personal");
+    assert!(fallback["question"].as_str().unwrap().contains("Personal"));
     let mut msg = request("draft_conditions", args.clone());
     msg["params"]["_meta"] = json!({
         "io.modelcontextprotocol/protocolVersion":"2026-07-28",
@@ -431,20 +447,22 @@ async fn condition_forms_and_chat_fallback_are_read_only() {
 
 #[tokio::test]
 async fn concurrent_authenticated_reads_share_a_consistent_projection() {
-    let app = setup(OWNER).await;
+    let app = setup(ADA).await;
     let token = authorize(&app).await.unwrap();
     let changes = json!({"edits":[
         {"op":"claim","key":"particle","text":"A new particle"},
         {"op":"reason","claim":"particle","key":"atlas","side":"for","source":"ATLAS"}
     ]});
     tool(&app, &token, "apply_edits", changes).await;
+    let hits = tool(&app, &token, "search", json!({"query":"atlas"})).await;
     let mut reads = tokio::task::JoinSet::new();
     for i in 0..64 {
+        let id = hits["results"][0]["id"].clone();
         let token = token.clone();
         let app = app.clone();
         reads.spawn(async move {
             let (name, args) = match i % 4 {
-                0 => ("fetch", json!({"id":"1-2"})),
+                0 => ("fetch", json!({"id":id})),
                 1 => ("explain", json!({"claim":"particle","revision":2})),
                 2 => (
                     "changes_since",
