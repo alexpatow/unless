@@ -6,3 +6,6 @@
 !crates/*/Cargo.toml
 !crates/*/src/
 !crates/*/src/**
+!crates/unless-mcp/resources/
+!crates/unless-mcp/resources/views/
+!crates/unless-mcp/resources/views/*.html

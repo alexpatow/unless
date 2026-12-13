@@ -48,9 +48,10 @@ for the Rust API.
 ## Connect an agent
 
 [Host the MCP server on Render](site/content/mcp.md) as a Docker web
-service. The HTTP endpoint uses a managed OAuth issuer,
-one owner and a persistent SQLite disk. Configure the issuer and owner
-before connecting a client to `https://<hostname>/mcp`.
+service. Laravel handles Google or GitHub sign-in for one owner. The
+server issues its own MCP tokens and stores grants and evidence on a
+persistent disk. Connect a client to `https://<hostname>/mcp` after
+registering the provider callback.
 
 To run the same graph over local stdio, build the image and let your MCP
 client launch the second command. Keep stdin open and omit the TTY.
@@ -77,13 +78,14 @@ repository and set the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`.
 
 ## Writing the guide
 
+The [site guide](site/README.md) covers Astro pages, StyleX and the Vercel build.
 The reasoning model comes from [DESIGN.md](DESIGN.md). Write the rest
 of the guide in [site/content](site/content). Register new chapters
-in [site/build.ts](site/build.ts). Use fenced Rust blocks for runnable
+in [site/scripts/prepare.ts](site/scripts/prepare.ts). Use fenced Rust blocks for runnable
 examples or `{{example:preview}}` to include a program from the crate.
 
 For the Examples section, pair a source-linked reconstruction in
-[site/cases.ts](site/cases.ts) with a program in [crates/unless/examples](crates/unless/examples).
+[site/src/data/cases.ts](site/src/data/cases.ts) with a program in [crates/unless/examples](crates/unless/examples).
 Separate steps in `main` with a blank line and a standalone comment. The
 site runs the program and displays its source and output.
 

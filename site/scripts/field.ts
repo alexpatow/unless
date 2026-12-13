@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { field as f } from "./field.stylex.js";
+import { field as f } from "../src/styles/field.stylex.js";
 
 function cls(...styles: Parameters<typeof stylex.attrs>) {
   return stylex.attrs(...styles).class ?? "";

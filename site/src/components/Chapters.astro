@@ -1,0 +1,22 @@
+---
+import { cls, s } from "../ui";
+import { pages } from "../../.generated/guide.json";
+
+interface Props {
+  current: number;
+}
+const { current } = Astro.props;
+---
+
+{pages.map(({ group, slug, title }, i) => (
+  <>
+    {pages[i - 1]?.group !== group && <div class={cls(s.group, i > 0 && s.groupGap)}>{group}</div>}
+    <a
+      class={cls(s.chapterLink, i === current && s.here)}
+      href={`/docs/${slug}/`}
+      aria-current={i === current ? "page" : undefined}
+    >
+      {title}
+    </a>
+  </>
+))}

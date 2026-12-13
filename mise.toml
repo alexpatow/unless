@@ -1,5 +1,5 @@
 [tools]
-rust = { version = "1.98.1", components = "rustfmt,clippy" }
+rust = { version = "1.99.0", components = "rustfmt,clippy" }
 "cargo:cargo-machete" = "0.10.1"
 bun = "1.4.4"
 
@@ -55,12 +55,12 @@ run = [{ task = "check" }, { task = "test" }, { task = "examples" }, { task = "s
 
 [tasks.site-build]
 description = "Build the documentation and test the Rust snippets"
-run = ["bun install --cwd site --frozen-lockfile --ignore-scripts", "bun site/build.ts"]
+run = ["bun install --cwd site --frozen-lockfile --ignore-scripts", "bun run --cwd site build"]
 
 [tasks.site]
 description = "Serve the documentation on localhost"
 depends = ["site-build"]
-run = "bun site/serve.ts"
+run = "bun run --cwd site preview"
 
 [tasks.mcp]
 description = "Serve the local SQLite graph over stdio"

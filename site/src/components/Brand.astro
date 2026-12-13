@@ -1,0 +1,9 @@
+---
+import { cls, s } from "../ui";
+import { version } from "../../.generated/guide.json";
+---
+
+<a class={cls(s.logo)} href="/">
+  <img src="/mark.svg" width="28" height="25" alt="" />
+  Unless<span class={cls(s.version)}>v{version}</span>
+</a>

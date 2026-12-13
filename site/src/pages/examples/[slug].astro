@@ -1,0 +1,76 @@
+---
+import Layout from "../../components/Layout.astro";
+import { cls, s, o, icon } from "../../ui";
+import { examples } from "../../../.generated/guide.json";
+
+export function getStaticPaths() {
+  return examples.map(({ slug }, index) => ({ params: { slug }, props: { index } }));
+}
+
+const { index } = Astro.props;
+const { slug, title, summary, year, topic, steps, command, source, output } = examples[index];
+const next = examples[index + 1];
+---
+
+<Layout title={`${title} · Unless`} section="Examples" summary={summary}>
+  <main class={cls(s.frame, o.cases)} id="main">
+    <header class={cls(o.lead)}>
+      <div class={cls(o.line)}>
+        <a class={cls(o.back)} href="/examples/">
+          <Fragment set:html={icon("left")} /> Examples
+        </a>
+        <span class={cls(o.eyebrow)}>
+          {year} · {topic}
+        </span>
+      </div>
+      <h1 class={cls(o.title, o.caseTitle)}>{title}</h1>
+      <p class={cls(o.deck)}>{summary}</p>
+      <div class={cls(s.links)}>
+        <a class={cls(s.link)} href="#run">
+          Run the full program <Fragment set:html={icon("down")} />
+        </a>
+        <span class={cls(o.small)}>A historical reconstruction using Unless</span>
+      </div>
+    </header>
+    {steps.map((step) => (
+      <section class={cls(o.rule, o.columns)}>
+        <div>
+          <h2 class={cls(o.subheading)}>{step.title}</h2>
+          <Fragment set:html={step.text} />
+        </div>
+        <Fragment set:html={step.code} />
+      </section>
+    ))}
+    <section id="run" class={cls(o.rule, o.columns)}>
+      <div>
+        <h2 class={cls(o.subheading)}>Run the full program</h2>
+        <p class={cls(o.text)}>
+          From the repository root, run the example with Cargo. The output here comes from the same program,
+          executed when the site builds.
+        </p>
+        <div class={cls(s.links)}>
+          <a class={cls(s.link)} href="/docs/getting-started/">
+            Set up Rust <Fragment set:html={icon("arrow")} />
+          </a>
+          <a class={cls(s.link)} href="/api/unless/struct.Engine.html">
+            Engine API <Fragment set:html={icon("external")} />
+          </a>
+        </div>
+      </div>
+      <div>
+        <div class={cls(o.eyebrow)}>Command</div>
+        <Fragment set:html={command} />
+        <div class={cls(o.eyebrow)}>Output</div>
+        <pre class={cls(o.output)}>{output}</pre>
+      </div>
+    </section>
+    <details class={cls(o.disclosure)} open>
+      <summary class={cls(o.source)}>crates/unless/examples/{slug}.rs</summary>
+      <Fragment set:html={source} />
+    </details>
+    <a class={cls(s.next)} href={next ? `/examples/${next.slug}/` : "/examples/"}>
+      <span class={cls(s.push)}>{next ? "Next" : "Back to"}</span>
+      {next?.title ?? "All examples"} <Fragment set:html={icon("arrow")} />
+    </a>
+  </main>
+</Layout>

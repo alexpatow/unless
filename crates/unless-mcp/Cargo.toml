@@ -3,15 +3,22 @@ name = "unless-mcp"
 description = "MCP server for Unless"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.99"
 publish.workspace = true
 
 [lints]
 workspace = true
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-oauth-resource-server = { version = "0.4.1", features = ["axum"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "form", "query"] }
+laravel = { package = "laravel-rust", version = "0.3.0", default-features = false, features = ["minijinja"] }
+oauth-provider = "0.1.4"
+oauth-provider-mcp = "0.1.4"
+oauth-provider-axum = "0.1.4"
+oauth-provider-sqlite = "0.1.4"
+async-trait = "0.1"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }
+tower = { version = "0.5", features = ["util"] }
 unless-sqlite = { workspace = true, features = ["schema"] }
 rmcp = { version = "3.11", features = ["transport-io", "transport-streamable-http-server"] }
 schemars.workspace = true
@@ -21,5 +28,4 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 
 [dev-dependencies]
 tempfile.workspace = true
-oauth-resource-server = { version = "0.4.1", features = ["testing"] }
-tower = { version = "0.5", features = ["util"] }
+url = "2"

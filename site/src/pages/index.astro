@@ -1,0 +1,146 @@
+---
+import Layout from "../components/Layout.astro";
+import { cls, s, o, description, icon } from "../ui";
+import { reasoningPlate } from "../components/graph";
+import { examples, graph, snippet } from "../../.generated/guide.json";
+---
+
+<Layout title="Unless — The future has dependencies">
+  <main id="main" class={cls(s.frame)}>
+    <section class={cls(o.hero)}>
+      <h1 class={cls(o.title)}>
+        The future has
+        <br />
+        dependencies.
+      </h1>
+      <div>
+        <p class={cls(o.intro)}>{description}</p>
+        <div class={cls(o.calls)}>
+          <a class={cls(o.call)} href="/docs/getting-started/">
+            Get started <Fragment set:html={icon("arrow", 16)} />
+          </a>
+          <a class={cls(o.call, o.secondary)} href="/examples/">
+            Explore examples <Fragment set:html={icon("arrow", 16)} />
+          </a>
+        </div>
+      </div>
+    </section>
+    <figure class={cls(o.figure)}>
+      <div class={cls(o.plot)} data-graph data-states={JSON.stringify(graph)}>
+        <Fragment set:html={reasoningPlate(cls(o.layer))} />
+      </div>
+      <figcaption>
+        <div class={cls(o.legend)}>
+          <span>Evidence</span>
+          <span>Claims</span>
+          <span>Decision</span>
+        </div>
+        <div class={cls(o.transport)} data-transport hidden>
+          <div class={cls(o.controls)}>
+            <button type="button" data-play aria-label="Play sequence">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4 2L14 8 4 14Z" />
+                <path d="M3 2h3v12H3zM10 2h3v12h-3z" />
+              </svg>
+            </button>
+            <button type="button" data-prev-step aria-label="Previous step">
+              <Fragment set:html={icon("left")} />
+            </button>
+            <span class={cls(o.counter)} data-step></span>
+            <button type="button" data-next-step aria-label="Next step">
+              <Fragment set:html={icon("arrow")} />
+            </button>
+          </div>
+          <p class={cls(o.status)} role="status" aria-atomic="true"></p>
+          <button type="button" data-reset>
+            Reset
+          </button>
+        </div>
+      </figcaption>
+    </figure>
+    <script is:inline type="module" src="/streams.js"></script>
+    <section class={cls(o.rule, o.columns)}>
+      <div>
+        <h2 class={cls(o.heading)}>What needs to be true?</h2>
+        <p class={cls(o.text)}>
+          A decision can outlive the conversation where you made it. Write down what you’d have to believe to
+          say yes, then connect each belief to the evidence behind it.
+        </p>
+        <p class={cls(o.text)}>
+          At CERN, two experiments reported a new particle on the same day. Suppose you’ve already recorded
+          the ATLAS result. When CMS reports the same finding, do you send another alert?
+        </p>
+        <div class={cls(s.links)}>
+          <a class={cls(s.link)} href="/docs/why-unless/">
+            Why Unless? <Fragment set:html={icon("arrow")} />
+          </a>
+        </div>
+      </div>
+      <div class={cls(o.program)}>
+        <div class={cls(o.eyebrow)}>CERN · Two experiments, one finding</div>
+        <Fragment set:html={snippet} />
+        <p class={cls(o.text, o.small)}>
+          In this model, either observation is enough. CMS changes the evidence behind the finding. The
+          finding still holds, even if you set ATLAS aside.{" "}
+          <a class={cls(s.docLink)} href="/examples/cern/">
+            See the full reconstruction
+          </a>
+          .
+        </p>
+      </div>
+    </section>
+    <section class={cls(o.rule, o.columns)}>
+      <div>
+        <h2 class={cls(o.heading)}>Inside your application</h2>
+        <div class={cls(s.links)}>
+          <a class={cls(s.link)} href="/docs/integration/">
+            Integration guide <Fragment set:html={icon("arrow")} />
+          </a>
+          <a class={cls(s.link)} href="/docs/technical-specs/">
+            Technical specs <Fragment set:html={icon("arrow")} />
+          </a>
+        </div>
+      </div>
+      <div>
+        <p class={cls(o.text, o.first)}>
+          Unless runs in your Rust process using the standard library. Your application reads reports, checks
+          measurements and decides which evidence to accept. Pass the engine a source ID and the claim it
+          supports or challenges.
+        </p>
+        <p class={cls(o.text)}>
+          A watch gives you the old explanation, the new one and the path between the edit and the decision.
+          Update a memo when a reason changes. Bring the decision back for review when its last justification
+          falls away.
+        </p>
+        <p class={cls(o.text)}>
+          Keep the graph in memory, save it in SQLite, or let an agent query it through the{" "}
+          <a class={cls(s.docLink)} href="/docs/mcp/">
+            MCP server
+          </a>
+          .
+        </p>
+      </div>
+    </section>
+    <section class={cls(o.cases)}>
+      <div class={cls(o.line, o.indexTitle)}>
+        <h2 class={cls(o.heading)}>Examples from history</h2>
+        <a class={cls(s.link)} href="/examples/">
+          All examples <Fragment set:html={icon("arrow")} />
+        </a>
+      </div>
+      {examples.map(({ slug, year, topic, title, summary, method }) => (
+        <a class={cls(o.row)} href={`/examples/${slug}/`}>
+          <span class={cls(o.eyebrow)}>
+            {year} · {topic}
+          </span>
+          <div class={cls(o.item)}>
+            <div class={cls(o.caseName)}>{title}</div>
+            <p class={cls(o.summary)}>{summary}</p>
+          </div>
+          <span class={cls(o.method)}>{method}()</span>
+          <Fragment set:html={icon("arrow", 22)} />
+        </a>
+      ))}
+    </section>
+  </main>
+</Layout>

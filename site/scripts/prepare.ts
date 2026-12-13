@@ -1,21 +1,20 @@
 import { cpSync, rmSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { stylesheet } from "./compile";
+import { stylesheet } from "./stylex";
+import { buildLibrary } from "./rust";
 
-import { cases, readCase, type Case } from "./cases";
-import type { Chapter } from "./templates";
-const { readTrials } = await import("./field");
-const { chapter, home, exampleIndex, examplePage } = await import("./templates");
+import { cases, readCase, type Case } from "../src/data/cases";
+import type { Chapter } from "./fragments";
+import { icon } from "../src/icons";
+const { readTrials, fieldStory } = await import("./field");
+const { codeBlock, paragraph, prose, rust, s, o } = await import("./fragments");
 
-process.chdir(resolve(import.meta.dir, ".."));
-const out = "site/dist";
-const target = resolve(process.env.CARGO_TARGET_DIR ?? "target");
-
-function run(...cmd: string[]) {
-  const result = Bun.spawnSync(cmd, { stderr: "inherit" });
-  if (!result.success) throw new Error(`${cmd.join(" ")} failed\n${result.stdout.toString()}`);
-  return result.stdout.toString();
-}
+process.chdir(resolve(import.meta.dir, "../.."));
+const out = "site/.generated/public";
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+cpSync("site/public", out, { recursive: true });
+const { version, runExample, testMarkdown } = await buildLibrary(out + "/api");
 
 const chapters = [
   ["Introduction", "why-unless"],
@@ -39,11 +38,11 @@ const chapters = [
 ];
 const pages: Chapter[] = [];
 const search: { title: string; url: string; section: string; body: string }[] = [];
-run("cargo", "build", "--locked", "--quiet", "-p", "unless");
 const examples: Case[] = [];
 for (const item of cases) {
-  const source = await Bun.file(`crates/unless/examples/${item.slug}.rs`).text();
-  const output = run("cargo", "run", "--quiet", "--locked", "--example", item.slug);
+  const path = `crates/unless/examples/${item.slug}.rs`;
+  const source = await Bun.file(path).text();
+  const output = runExample(path);
   examples.push(readCase(item, source, output));
   search.push({
     title: item.title,
@@ -61,16 +60,7 @@ for (const item of cases) {
   });
 }
 // Render the homepage from the same engine as the runnable cases.
-const rustArgs = [
-  "--edition=2024",
-  "--extern",
-  `unless=${target}/debug/libunless.rlib`,
-  "-L",
-  `dependency=${target}/debug/deps`,
-];
-const graphProgram = resolve(target, "debug", "unless-graph" + (process.platform === "win32" ? ".exe" : ""));
-run("rustc", "site/graph.rs", ...rustArgs, "-o", graphProgram);
-const graph = run(graphProgram)
+const graph = runExample("site/scripts/graph.rs")
   .trim()
   .split("\n")
   .map((row) => JSON.parse(row));
@@ -84,7 +74,7 @@ for (const [group, slug] of chapters) {
   let md = await Bun.file(path).text();
   const title = md.split("\n")[0].slice(2);
   if (md.includes("```rust")) {
-    run("rustdoc", "--test", path, ...rustArgs);
+    testMarkdown(path);
   }
   for (const [tag, name] of md.matchAll(/\{\{example:(\w+)\}\}/g)) {
     const file = Bun.file(`crates/unless/examples/${name}.rs`);
@@ -109,14 +99,6 @@ for (const [group, slug] of chapters) {
   }
 }
 
-run("cargo", "doc", "--locked", "--no-deps", "--quiet", "-p", "unless");
-rmSync(out, { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
-cpSync("site/public", out, { recursive: true });
-cpSync(resolve(target, "doc"), out + "/api", {
-  recursive: true,
-  filter: (path) => !path.endsWith("/.lock"),
-});
 const fonts = [
   ["@fontsource-variable/geist", "geist-latin-wght-normal", "geist"],
   ["@fontsource/ibm-plex-mono", "ibm-plex-mono-latin-400-normal", "plex-mono"],
@@ -126,20 +108,38 @@ for (const [pkg, file, name] of fonts) {
   cpSync(dir + "/files/" + file + ".woff2", out + "/fonts/" + name + ".woff2");
   cpSync(dir + "/LICENSE", out + "/fonts/" + name + "-LICENSE.txt");
 }
-const reset = await Bun.file("site/public/style.css").text();
-await Bun.write(out + "/style.css", reset + "\n" + stylesheet());
-const trace = readTrials(run("cargo", "run", "--quiet", "--locked", "--example", "field_trials"));
-await Bun.write(out + "/index.html", home(examples, graph));
-await Bun.write(out + "/examples/index.html", exampleIndex(examples));
-for (const [i, item] of examples.entries()) {
-  await Bun.write(`${out}/examples/${item.slug}/index.html`, examplePage(item, examples[i + 1]));
-}
+const base = await Promise.all(
+  ["global", "field", "graph"].map((name) => Bun.file(`site/src/styles/${name}.css`).text()),
+);
+await Bun.write(out + "/style.css", [...base, stylesheet()].join("\n"));
+const trace = readTrials(runExample("crates/unless/examples/field_trials.rs"));
+const cern = examples.find((item) => item.slug === "cern");
+if (!cern) throw Error("Missing CERN case");
+const snippet = codeBlock(rust(cern.blocks[2].split("\nfor event")[0]), true);
+
+const guide = {
+  version,
+  snippet,
+  graph,
+  story: fieldStory(trace, icon("arrow"), icon("left")),
+  examples: examples.map(({ source, blocks, steps, ...item }) => ({
+    ...item,
+    command: codeBlock(`cargo run --quiet --example ${item.slug}`, true),
+    source: codeBlock(rust(source.trimEnd()), true),
+    steps: steps.map((step, i) => ({
+      title: step.title,
+      text: paragraph(step.text) + paragraph(step.model),
+      code: codeBlock(rust(blocks[i]), true, true),
+    })),
+  })),
+  pages: pages.map(({ html, ...page }) => ({
+    ...page,
+    html: prose(html),
+    sections: Array.from(html.matchAll(/<h2 id="([^"]+)">(.+?)<\/h2>/g), ([, id, text]) => ({ id, text })),
+  })),
+};
 await Bun.write(out + "/search.json", JSON.stringify(search));
-for (const [index, page] of pages.entries()) {
-  await Bun.write(
-    `${out}/docs/${page.slug}/index.html`,
-    chapter(pages, index, page.slug === "field-trials" ? trace : undefined),
-  );
-}
-await Bun.write(out + "/docs/index.html", '<meta http-equiv="refresh" content="0;url=/docs/why-unless/">');
-console.log(`Built ${examples.length} historical examples, ${pages.length} chapters and Rust API in ${out}`);
+await Bun.write("site/.generated/styles.json", JSON.stringify({ s, o }));
+await Bun.write("site/.generated/guide.json", JSON.stringify(guide));
+
+console.log(`Verified ${examples.length} historical examples and ${pages.length} chapters`);

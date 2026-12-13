@@ -1,0 +1,50 @@
+---
+import Layout from "../../components/Layout.astro";
+import Chapters from "../../components/Chapters.astro";
+import { cls, s, icon } from "../../ui";
+import { pages, story } from "../../../.generated/guide.json";
+
+export function getStaticPaths() {
+  return pages.map(({ slug }, index) => ({ params: { slug }, props: { index } }));
+}
+
+const { index } = Astro.props;
+const page = pages[index];
+const next = pages[index + 1];
+---
+
+<Layout title={`${page.title} · Unless`} section="Guide">
+  <main id="main" class={cls(s.frame, s.book)}>
+    <aside class={cls(s.sidebar)}>
+      <nav aria-label="Documentation">
+        <Chapters current={index} />
+      </nav>
+    </aside>
+    <details class={cls(s.chapters, s.mobile)}>
+      <summary class={cls(s.summary)}>
+        All chapters <Fragment set:html={icon("down")} />
+      </summary>
+      <Chapters current={index} />
+    </details>
+    <article class={cls(s.article)}>
+      <div class={cls(s.group)}>{page.group}</div>
+      <Fragment set:html={page.html} />
+      <a class={cls(s.next)} href={next ? `/docs/${next.slug}/` : "/"}>
+        <span class={cls(s.push)}>Next</span> {next?.title ?? "Overview"}{" "}
+        <Fragment set:html={icon("arrow")} />
+      </a>
+    </article>
+    <nav class={cls(s.sidebar, s.sections)} aria-label="On this page">
+      <div class={cls(s.group)}>On this page</div>
+      {page.sections.map(({ id, text }) => (
+        <a class={cls(s.chapterLink, s.tocLink)} href={`#${id}`} set:html={text} />
+      ))}
+    </nav>
+  </main>
+  {page.slug === "field-trials" && (
+    <>
+      <div class={cls(s.frame)} set:html={story} />
+      <script is:inline src="/field.js" defer></script>
+    </>
+  )}
+</Layout>

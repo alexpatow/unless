@@ -1,0 +1,34 @@
+---
+import Layout from "../../components/Layout.astro";
+import { cls, s, o, icon } from "../../ui";
+import { examples } from "../../../.generated/guide.json";
+---
+
+<Layout title="Examples · Unless" section="Examples">
+  <main class={cls(s.frame, o.cases)} id="main">
+    <header class={cls(o.lead)}>
+      <h1 class={cls(o.title)}>Choose a question</h1>
+      <p class={cls(o.deck)}>
+        Run any case from the repository root. Compare your output with the results below, then follow each
+        call back to the historical record. The rules are our reconstruction.
+      </p>
+    </header>
+    {examples.map(({ slug, title, question, lesson, output, command }) => (
+      <section class={cls(o.rule, o.columns)}>
+        <div>
+          <h2 class={cls(o.subheading)}>{question}</h2>
+          <p class={cls(o.text)}>{lesson}</p>
+          <div class={cls(s.links)}>
+            <a class={cls(s.link)} href={`/examples/${slug}/`}>
+              {title} <Fragment set:html={icon("arrow")} />
+            </a>
+          </div>
+        </div>
+        <div class={cls(o.program)}>
+          <Fragment set:html={command} />
+          <pre class={cls(o.output)}>{output}</pre>
+        </div>
+      </section>
+    ))}
+  </main>
+</Layout>

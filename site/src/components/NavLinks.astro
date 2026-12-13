@@ -1,0 +1,27 @@
+---
+import { cls, s, icon } from "../ui";
+
+interface Props {
+  section: string;
+  area: "desktop" | "mobile" | "footer";
+}
+const { section, area } = Astro.props;
+const link = { desktop: s.navLink, mobile: s.smallLink, footer: s.footerLink }[area];
+const tabs = [
+  ["Overview", "/"],
+  ["Guide", "/docs/why-unless/"],
+  ["Examples", "/examples/"],
+  ["Rust API", "/api/unless/"],
+];
+---
+
+{tabs.map(([label, href]) => (
+  <a
+    href={href}
+    aria-current={label === section ? "page" : undefined}
+    class={cls(link, area === "desktop" && label === section && s.selected)}
+  >
+    {label}
+    {label === "Rust API" && <Fragment set:html={icon("external", 14)} />}
+  </a>
+))}

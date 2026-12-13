@@ -56,7 +56,7 @@ impl Engine {
     pub fn new() -> Self {
         static NEXT_ENGINE: AtomicUsize = AtomicUsize::new(0);
         let engine = NEXT_ENGINE
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .expect("exhausted engine IDs");
         Self {
             revision: Revision { engine, number: 0 },

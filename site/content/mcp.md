@@ -6,16 +6,28 @@ Ask an agent which observations support a claim, check what would happen if you 
 
 Create a single [Docker web service](https://render.com/docs/docker) on a paid plan. Set the Docker command to `/usr/local/bin/unless-mcp http` and the health check path to `/healthz`. Mount a [persistent disk](https://render.com/docs/disks) at `/data` for the SQLite file. Redeploys briefly interrupt service. Keep backups of the database.
 
-1. Choose an OAuth issuer that supports authorization code with PKCE, published signing keys and JWT access tokens for an API. Sign in there to find your account’s stable subject (`sub`).
-2. Connect the repository to Render. Set `UNLESS_ISSUER` to the exact HTTPS issuer, including any trailing slash. Set `UNLESS_SUBJECT` to your subject. The service uses Render’s hostname unless you set `UNLESS_HOST` to a custom hostname.
-3. Register the full URL `https://<hostname>/mcp` as the API audience with your issuer. Define the `unless` scope and grant it to the owner. The issuer must accept the client’s `resource` parameter for that audience. For Auth0, check [resource parameter compatibility](https://support.auth0.com/center/s/article/mcp-audience-error-with-auth0).
-4. Register each client with the issuer using that client’s exact redirect URI, or use a mutually supported registration method. Add the HTTPS URL as a remote OAuth connector in [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) or [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities). Complete sign-in as the owner.
+### Choose the owner
 
-The issuer handles login, consent, client registration and refresh. Unless uses [OAuth resource server middleware](https://docs.rs/oauth-resource-server/) to discover signing keys and validate access tokens. The owner scope allows reads and writes across the entire graph. Keep client confirmation enabled for `apply_edits`.
+Set `UNLESS_OWNER` to the provider and your numeric account ID. For GitHub, run `gh api user --jq .id` while signed in. For Google, use your OpenID Connect subject. Choose one provider for this graph.
+
+| Setting | GitHub | Google |
+| --- | --- | --- |
+| Owner format | `github:1234` | `google:1234` |
+| Provider console | [New OAuth app](https://github.com/settings/applications/new) | [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) |
+| Callback path | `/auth/github/callback` | `/auth/google/callback` |
+| Client ID variable | `GITHUB_CLIENT_ID` | `GOOGLE_CLIENT_ID` |
+| Client secret variable | `GITHUB_CLIENT_SECRET` | `GOOGLE_CLIENT_SECRET` |
+
+1. Connect the repository to Render and set the owner. Unless uses Render’s hostname. For a custom domain, set `UNLESS_HOST` to the hostname alone.
+2. In your provider console, register the application. Use your HTTPS origin followed by the callback path, such as `https://your-service.onrender.com/auth/github/callback`. For Google choose a Web application.
+3. Save the client ID and secret in Render’s environment settings and redeploy. Keep the secret out of the repository and your MCP client.
+4. Add `https://your-service.onrender.com/mcp` to [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) or [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities) as a remote OAuth connector. Sign in as the owner and review the requesting app before allowing access.
+
+[Laravel social login](https://laravel.com/rust/docs/social-login) checks the identity you use to approve a connection. Unless uses [oauth-provider](https://docs.rs/oauth-provider/) to register MCP clients and issue separate access tokens. The connected app can read and write the entire graph. Keep client confirmation enabled for `apply_edits`.
 
 ## Verify the connection
 
-Replace the hostname in these checks. Health should return `ok`. The metadata should name your issuer and resource. The last request should return `401` with a `WWW-Authenticate` challenge.
+Replace the hostname in these checks. Health should return `ok`. The metadata should name your server as the issuer and its `/mcp` URL as the resource. The last request should return `401` with a `WWW-Authenticate` challenge.
 
 ```sh
 base=https://your-service.onrender.com
@@ -24,7 +36,7 @@ curl -fsS "$base/.well-known/oauth-protected-resource/mcp"
 curl -i "$base/mcp"
 ```
 
-Ask the connected client to run `list_claims`. A fresh database has revision zero. The server refuses to start HTTP mode without the issuer, owner and a successful signing key lookup.
+Ask the connected client to run `list_claims`. An empty database starts at revision zero. The disk holds both `unless.sqlite3` for evidence and `unless.oauth.sqlite3` for grants. A restart clears pending sign-ins.
 
 ## Record the CERN observations
 

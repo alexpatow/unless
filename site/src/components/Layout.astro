@@ -1,0 +1,87 @@
+---
+import { cls, s, description, icon } from "../ui";
+import Brand from "./Brand.astro";
+import NavLinks from "./NavLinks.astro";
+
+interface Props {
+  title: string;
+  section?: "Overview" | "Guide" | "Examples";
+  summary?: string;
+}
+const { title, section = "Overview", summary = description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={summary} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={summary} />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <script is:inline src="/app.js" defer></script>
+  </head>
+  <body class={cls(s.page)}>
+    <a class="skip" href="#main">
+      Skip to content
+    </a>
+    <header class={cls(s.header)}>
+      <div class={cls(s.frame, s.bar)}>
+        <Brand />
+        <nav class={cls(s.nav)} aria-label="Main">
+          <NavLinks section={section} area="desktop" />
+        </nav>
+        <button class:list={["search-trigger", cls(s.searchButton)]} aria-label="Search documentation">
+          <Fragment set:html={icon("search", 19)} />
+          <span class={cls(s.desktop)}>Search</span>
+          <kbd class={cls(s.desktop, s.shortcut)}>⌘ K</kbd>
+        </button>
+        <button
+          class:list={["menu-trigger", cls(s.mobile)]}
+          aria-controls="mobile-menu"
+          aria-label="Menu"
+          aria-expanded="false"
+        >
+          <Fragment set:html={icon("menu", 21)} />
+        </button>
+      </div>
+      <nav id="mobile-menu" class={cls(s.frame, s.smallNav, s.mobile)} aria-label="Mobile" hidden>
+        <NavLinks section={section} area="mobile" />
+      </nav>
+    </header>
+    <slot />
+    <footer class={cls(s.frame, s.footer)}>
+      <Brand />
+      <nav class={cls(s.footerNav)} aria-label="Footer">
+        <NavLinks section={section} area="footer" />
+      </nav>
+    </footer>
+    <dialog id="search" class={cls(s.modal)} aria-label="Search documentation">
+      <div class={cls(s.searchBox)}>
+        <Fragment set:html={icon("search")} />
+        <input
+          class={cls(s.input)}
+          type="search"
+          placeholder="Search the guide…"
+          aria-label="Search the guide"
+        />
+        <button aria-label="Close search">
+          <Fragment set:html={icon("close")} />
+        </button>
+      </div>
+      <div class:list={["results", cls(s.results)]}></div>
+      <template id="result">
+        <a class={cls(s.result)}>
+          <span></span>
+          <small class={cls(s.resultHint)}></small>
+        </a>
+      </template>
+    </dialog>
+  </body>
+</html>

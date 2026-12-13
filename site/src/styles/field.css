@@ -1,0 +1,43 @@
+#evidence li {
+  padding: 12px 0;
+  border-top: 1px solid #dededb;
+  line-height: 1.35;
+}
+#evidence li small {
+  display: block;
+  color: #60605e;
+  margin-top: 5px;
+}
+#evidence li[data-missing] small {
+  color: #b73a13;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-scene]:not([hidden]) > div {
+    animation: appear 0.35s ease-out;
+  }
+  [data-scene]:not([hidden]) svg path {
+    animation: draw 0.65s ease-out;
+  }
+  [data-scene="2"] button[data-inspect="0"] {
+    animation: pullback 0.55s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes pullback {
+    from {
+      transform: translate(155%, -20%) scale(1.3);
+    }
+  }
+}

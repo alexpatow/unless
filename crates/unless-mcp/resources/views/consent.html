@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect to Unless</title>
+  <style>
+    body { margin: 12vh auto; padding: 0 24px; max-width: 32rem; font: 17px/1.5 system-ui; color: #191919 }
+    button { cursor: pointer; font: inherit; padding: .45rem 1rem; border: 1px solid #ccc; background: white; border-radius: 4px }
+    button:last-child { background: #191919; color: white }
+    strong { color: #a53600 }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Connect to Unless?</h1>
+    <p>{{ about }}</p>
+    {% if warning %}<strong>{{ warning }}</strong>{% endif %}
+    <p>This app will be able to read your decision history, add evidence and withdraw or restore reasons.</p>
+    <form action="/oauth/authorize" method="post">
+      {% for name, value in hidden %}
+      <input type="hidden" name="{{ name }}" value="{{ value }}">
+      {% endfor %}
+      <input type="hidden" name="_token" value="{{ token }}">
+      <button name="decision" value="deny">Cancel</button>
+      <button name="decision" value="approve">Allow access</button>
+    </form>
+  </main>
+</body>
+</html>
