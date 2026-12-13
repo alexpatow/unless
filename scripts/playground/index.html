@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playground · Unless</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/playground.css" />
+    <script type="module" src="/playground.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="frame bar">
+        <strong class="brand"><img src="/mark.svg" width="30" height="27" alt="" />Unless</strong>
+        <span class="mono">Local playground</span>
+        <div class="switch">
+          <span>View as</span>
+          <div id="members" role="group" aria-label="View as"></div>
+        </div>
+      </div>
+    </header>
+    <main class="frame">
+      <section class="intro">
+        <div class="mono">San Francisco · October 2010</div>
+        <h1>Would you invest in UberCab?</h1>
+        <p>
+          Two analysts read the same operating report. One sees demand. The other sees a shortage of cars. Set
+          the report aside and see whose decision changes.
+        </p>
+      </section>
+      <p id="changed" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+      <div id="board" aria-busy="true">
+        <div class="row heading">
+          <h2>Investment committee</h2>
+          <span id="access" class="mono"></span>
+        </div>
+        <div class="graph">
+          <section>
+            <h3>Shared evidence</h3>
+            <div id="evidence"></div>
+          </section>
+          <svg id="links" aria-hidden="true" viewBox="0 0 220 304" preserveAspectRatio="none"></svg>
+          <section>
+            <h3>Decisions</h3>
+            <div id="decisions"></div>
+          </section>
+        </div>
+        <div id="actions" role="status" aria-live="polite"></div>
+        <div id="updates" hidden></div>
+      </div>
+      <section class="archive">
+        <div>
+          <h2>What can <span id="who"></span> see?</h2>
+          <p id="scope"></p>
+          <form id="find">
+            <input id="query" type="search" aria-label="Search accessible workspaces" value="Uber" required />
+            <button type="submit" class="black">Search</button>
+          </form>
+          <p class="muted">
+            Switch members to check which notes stay private. Open a result to inspect the citation at the
+            revision you searched.
+          </p>
+        </div>
+        <div id="matches" aria-live="polite"></div>
+      </section>
+      <details id="console">
+        <summary>Try an MCP call</summary>
+        <p>Runs against this member’s local test data. Only <code>apply_edits</code> saves changes.</p>
+        <form id="run">
+          <div class="row">
+            <select id="tool" aria-label="MCP tool"></select
+            ><button class="black">Run call</button>
+          </div>
+          <label for="args" class="mono">Arguments</label>
+          <textarea id="args" spellcheck="false" rows="7"></textarea>
+        </form>
+        <pre id="result" aria-live="polite"></pre>
+      </details>
+    </main>
+    <footer class="frame">
+      Historical reports, fictional analysts. Three local MCP clients share a disposable SQLite database.
+      Restart the playground for a fresh copy.
+    </footer>
+  </body>
+</html>

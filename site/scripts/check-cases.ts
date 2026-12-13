@@ -1,67 +1,21 @@
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 import { cases } from "../src/data/cases";
-
-async function* lines(stream: ReadableStream<Uint8Array>) {
-  let buffer = "";
-  for await (const chunk of stream.pipeThrough(new TextDecoderStream())) {
-    buffer += chunk;
-    let end;
-    while ((end = buffer.indexOf("\n")) >= 0) {
-      yield JSON.parse(buffer.slice(0, end));
-      buffer = buffer.slice(end + 1);
-    }
-  }
-}
+import { connect } from "../../scripts/mcp-client";
 
 // Replay the published parameters through the real stdio server with a fresh graph for each story.
 for (const { slug, steps, method } of cases) {
   const calls = steps.flatMap((step) => step.calls);
-  assert(calls.some((c) => c.name === method), slug + " missing " + method);
-  const messages = [
-    {
-      id: 0,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-11-25",
-        capabilities: {},
-        clientInfo: { name: "unless-site", version: "1" },
-      },
-    },
-    { method: "notifications/initialized" },
-    ...calls.map((params, i) => ({ id: i + 1, method: "tools/call", params })),
-  ];
-  const child = Bun.spawn(["cargo", "run", "--quiet", "--locked", "-p", "unless-mcp"], {
-    cwd: resolve(import.meta.dir, "../.."),
-    env: { ...process.env, UNLESS_DB: ":memory:" },
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "inherit",
-  });
-  const replies = lines(child.stdout);
+  assert(
+    calls.some((c) => c.name === method),
+    slug + " missing " + method,
+  );
+  const client = await connect();
   const results = [];
   try {
-    for (const message of messages) {
-      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
-      await child.stdin.flush();
-      if (message.id === undefined) continue;
-      const response = await replies.next();
-      assert(!response.done, slug + " unexpected EOF");
-      const { id, result, error } = response.value;
-      assert.equal(id, message.id, slug);
-      assert(!error, JSON.stringify(error));
-      if (id === 0) continue;
-      assert.equal(
-        result.isError,
-        false,
-        slug + " " + calls[id - 1].name + " " + JSON.stringify(result.content),
-      );
-      results.push(result.structuredContent);
-    }
+    for (const request of calls) results.push(await client.call(request.name, request.arguments));
   } finally {
-    child.stdin.end();
+    await client.close();
   }
-  assert.equal(await child.exited, 0, slug);
   const last = results.at(-1);
   if (slug === "uber" || slug === "orbit") {
     const loss = results[calls.findIndex((c) => c.name === "what_if_withdraw")];
@@ -75,11 +29,17 @@ for (const { slug, steps, method } of cases) {
       assert(!records.includes("uber.density"));
       assert(!records.includes("uber.bookings"));
       assert.equal(last.key, "uber.premium");
+      assert.equal(last.kind, "claim");
     } else {
       assert.deepEqual(records, ["orbit.compute", "orbit.link"]);
       assert.equal(last.key, "orbit.test");
+      assert.equal(last.kind, "decision");
     }
   } else if (slug === "ingenuity") {
+    assert.deepEqual(
+      last.affected_decisions.map((d: { claim: string }) => d.claim),
+      ["mars.scout"],
+    );
     assert.deepEqual(
       last.changed.map((c: { claim: string }) => c.claim),
       ["mars.move", "mars.scout"],

@@ -1,4 +1,4 @@
-import { rule, observe, save, read, preview, call } from "./calls";
+import { rule, decide, observe, save, read, preview, call } from "./calls";
 
 const offer = "https://techcrunch.com/2010/07/05/ubercab-takes-the-hassle-out-of-booking-a-car-service/";
 const nights = "https://www.uber.com/us/en/newsroom/uber-means-business/";
@@ -9,25 +9,36 @@ const survey =
   "https://tsrc.berkeley.edu/sites/default/files/publications/ridesourcingwhitepaper_nov2014update.pdf#page=14";
 const filing = "https://www.sec.gov/Archives/edgar/data/1543151/000119312519103850/d647752ds1.htm";
 
+// Shared by the historical notebook and the committee exercise.
+export const reports2010 = {
+  july: observe(
+    "uber.offer",
+    "In July 2010 UberCab offers private cars in San Francisco for 1.5–2 times a taxi fare",
+    offer,
+  ),
+  september: observe("uber.busy", "UberCab reports difficulty covering busy nights", nights),
+  october: observe("uber.week", "Uber reports record trips and some customers seeing no cars", record),
+};
+
 const premium = rule(
   "uber.premium",
   "There is a case for a premium pickup service",
   "An expensive offer has real usage",
   ["uber.offer", "uber.week"],
 );
-const everyday = rule(
+const everyday = decide(
   "uber.everyday",
   "Test a business built on frequent, ordinary rides",
   "A lower fare and evidence of everyday use warrant testing repeat demand",
   ["uber.lower", "uber.uses"],
 );
-const density = rule(
+const density = decide(
   "uber.density",
   "Test whether a denser network can sustain lower fares",
   "Shorter pickups and more paid time give us a mechanism to test",
   ["uber.pickup", "uber.paid", "uber.fare"],
 );
-const wider = rule(
+const wider = decide(
   "uber.market",
   "Include trips beyond taxi substitution in the market model",
   "Everyday use, a way to serve it and evidence of other travel choices",
@@ -56,16 +67,7 @@ export const uber = {
       ask: "Keep the offer. What would we have to believe about the drivers?",
       answer:
         "Their free hours would have to overlap with the hours when riders most need a reliable pickup. We have the price. We haven’t seen a single night of bookings.",
-      calls: [
-        save(
-          ...observe(
-            "uber.offer",
-            "In July 2010 UberCab offers private cars in San Francisco for 1.5–2 times a taxi fare",
-            offer,
-          ),
-        ),
-        read("uber.offer"),
-      ],
+      calls: [save(...reports2010.july), read("uber.offer")],
       next: "Read the first operating update",
     },
     {
@@ -81,11 +83,7 @@ export const uber = {
       answer:
         "Everyone who looked, saw no cars and gave up. Ask for the last four Fridays in half-hour intervals. Compare searches, available cars, requests and pickups. Separate first rides on credit from people coming back at full fare.",
       calls: [
-        save(
-          ...observe("uber.busy", "UberCab reports difficulty covering busy nights", nights),
-          ...observe("uber.week", "Uber reports record trips and some customers seeing no cars", record),
-          ...premium,
-        ),
+        save(...reports2010.september, ...reports2010.october, ...premium),
         read("uber.premium"),
       ],
       next: "Open the new price sheet",
