@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { mkdirSync } from "node:fs";
 import { paint } from "./art";
+import { overview, duration } from "./overview";
 
 const directory = resolve(import.meta.dir, "../../public/videos");
 mkdirSync(directory, { recursive: true });
@@ -8,16 +9,6 @@ mkdirSync(directory, { recursive: true });
 // Seconds, headline, source strengths, conclusion. The loop ends on its first frame.
 type Beat = [number, string, number[], number];
 const films: Record<string, Beat[]> = {
-  unless: [
-    [0, "The future has\ndependencies.", [1, 1], 1],
-    [2.4, "What must\nbe true?", [0, 0], 0],
-    [4.6, "One source\nsupports\na claim.", [1, 0], 1],
-    [7.2, "A second\nsource\nconfirms it.", [1, 1], 1],
-    [9.6, "Remove the\nfirst source.", [0, 1], 1],
-    [12, "The decision\nstill holds.", [0, 1], 1],
-    [14.5, "Now the last\nsource is\nessential.", [0, 0], 0],
-    [17, "The future has\ndependencies.", [1, 1], 1],
-  ],
   uber: [
     [0, "Why Uber\nbecame\npossible", [1, 1, 1], 1],
     [2.5, "35% of cabs\ndispatched\nnever arrived.", [1, 0, 0], 0],
@@ -61,13 +52,16 @@ function caption(name: string, index: number) {
         "Two separate claims",
       ][index] ?? "Project Suncatcher"
     );
-  return index === 0 || index === 7 ? "A Rust library for reasoning" : "Evidence → Claim → Decision";
+  throw Error("Unknown film " + name);
 }
 
-for (const [name, beats] of Object.entries(films)) {
-  if (process.argv[2] && process.argv[2] !== name) continue;
-  const fps = 24;
-  const frames = Math.round((beats.at(-1)![0] + 1.2) * fps);
+const fps = 24;
+async function encode(
+  name: string,
+  seconds: number,
+  draw: (time: number, phase: number) => ReturnType<typeof paint>,
+) {
+  const frames = Math.round(seconds * fps);
   const target = resolve(directory, name + ".mp4");
   const encoder = Bun.spawn(
     [
@@ -104,24 +98,7 @@ for (const [name, beats] of Object.entries(films)) {
   );
   for (let frame = 0; frame < frames; frame++) {
     const t = frame / fps;
-    const i = beats.findLastIndex(([start]) => start <= t);
-    const [start, title, signals, outcome] = beats[i];
-    const previous = beats[Math.max(i - 1, 0)];
-    const mix = (a: number, b: number, delay = 0) => {
-      const progress = Math.min(1, Math.max(0, (t - start - delay) / 0.55));
-      return a + (b - a) * progress * progress * (3 - 2 * progress);
-    };
-    const canvas = paint(
-      {
-        title,
-        caption: caption(name, i),
-        path: name,
-        phase: (frame / frames) * 2,
-        signals: signals.map((v, j) => mix(previous[2][j], v)),
-        outcome: mix(previous[3], outcome, 0.26),
-      },
-      true,
-    );
+    const canvas = draw(t, frame / frames);
     encoder.stdin.write(canvas.data());
     await encoder.stdin.flush();
     if (frame % 24 === 0) Bun.gc(false);
@@ -129,4 +106,33 @@ for (const [name, beats] of Object.entries(films)) {
   encoder.stdin.end();
   if (await encoder.exited) throw Error("Encoding failed for " + target);
   console.log(target);
+}
+
+const selected = process.argv[2];
+if (!selected || selected === "unless") {
+  const { graph } = await Bun.file(resolve(import.meta.dir, "../../.generated/guide.json")).json();
+  await encode("unless", duration, (time, phase) => overview(time, phase, graph));
+}
+for (const [name, beats] of Object.entries(films)) {
+  if (selected && selected !== name) continue;
+  await encode(name, beats.at(-1)![0] + 1.2, (t, phase) => {
+    const i = beats.findLastIndex(([start]) => start <= t);
+    const [start, title, signals, outcome] = beats[i];
+    const previous = beats[Math.max(i - 1, 0)];
+    const mix = (a: number, b: number, delay = 0) => {
+      const progress = Math.min(1, Math.max(0, (t - start - delay) / 0.55));
+      return a + (b - a) * progress * progress * (3 - 2 * progress);
+    };
+    return paint(
+      {
+        title,
+        caption: caption(name, i),
+        path: name,
+        phase: phase * 2,
+        signals: signals.map((v, j) => mix(previous[2][j], v)),
+        outcome: mix(previous[3], outcome, 0.26),
+      },
+      true,
+    );
+  });
 }

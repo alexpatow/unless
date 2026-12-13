@@ -39,6 +39,9 @@ The build renders one 1200 × 630 PNG for each page using the fonts and flag
 from the site. The canonical origin lives in `astro.config.mjs`. Set chapter
 descriptions and select pages with a video in `src/data/sharing.ts`.
 
-The MP4 files ship with the site. After changing the graph or the timeline
-in `scripts/social/`, run `bun run render:video` from `site/` with FFmpeg on
-your path. Pass `unless`, `uber` or `orbit` to render a single film.
+The homepage animation and video share the source changes in
+[`public/story.js`](public/story.js). Rust evaluates the graph for both.
+The video’s timing and captions live in [`overview.ts`](scripts/social/overview.ts).
+
+The MP4 files ship with the site. To regenerate them, run `bun run render:video`
+from `site/` with FFmpeg on your path. Pass `unless`, `uber` or `orbit` to render a single film.

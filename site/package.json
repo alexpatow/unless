@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "render:video": "bun scripts/social/film.ts",
+    "render:video": "bun scripts/prepare.ts && bun scripts/social/film.ts",
     "build": "bun scripts/prepare.ts && ASTRO_TELEMETRY_DISABLED=1 bun --bun astro build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 bun --bun astro preview --host 127.0.0.1 --port ${PORT:-4321}"
   },

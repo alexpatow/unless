@@ -14,11 +14,11 @@ const logo = await loadImage(
     (await Bun.file(site + "/public/mark.svg").text()).replace("<svg ", '<svg width="144" height="128" '),
   ),
 );
-const paper = "#fcfcfa",
+export const paper = "#fcfcfa",
   ink = "#181817",
   orange = "#f04b19";
-type Point = [number, number];
-type Pen = SKRSContext2D;
+export type Point = [number, number];
+export type Pen = SKRSContext2D;
 export type Scene = {
   title: string;
   caption: string;
@@ -28,7 +28,7 @@ export type Scene = {
   outcome?: number;
 };
 
-function disc(c: Pen, x: number, y: number, radius: number, color: string) {
+export function disc(c: Pen, x: number, y: number, radius: number, color: string) {
   c.fillStyle = color;
   c.beginPath();
   c.arc(x, y, radius, 0, Math.PI * 2);
@@ -37,7 +37,7 @@ function disc(c: Pen, x: number, y: number, radius: number, color: string) {
 
 // A bundle of fine trajectories pinches to a point at each dependency.
 // Each particle has a stable phase so a still and a film frame match.
-function stream(
+export function stream(
   c: Pen,
   a: Point,
   b: Point,
@@ -94,17 +94,11 @@ function graph(c: Pen, scene: Scene) {
   const twist = Math.sin(seed) * 34;
   const strengths = scene.signals ?? [1, 1, 1];
   const output = scene.outcome ?? 1;
-  const sources: Point[] =
-    strengths.length === 2
-      ? [
-          [675, 152],
-          [675, 478],
-        ]
-      : [
-          [675, 118],
-          [675, 315],
-          [675, 512],
-        ];
+  const sources: Point[] = [
+    [675, 118],
+    [675, 315],
+    [675, 512],
+  ];
   const orbit = scene.path === "orbit";
   const joint: Point = [893, orbit ? 212 : 315 + twist];
   const end: Point = [1104, 315 - twist * 0.65];
@@ -174,7 +168,7 @@ function headline(c: Pen, value: string) {
   throw Error("Headline too long: " + value);
 }
 
-export function paint(scene: Scene, film = false) {
+export function surface(film: boolean) {
   const canvas = createCanvas(film ? 1920 : 1200, film ? 1080 : 630);
   const c = canvas.getContext("2d");
   c.fillStyle = paper;
@@ -183,9 +177,14 @@ export function paint(scene: Scene, film = false) {
     c.scale(1.6, 1.6);
     c.translate(0, 22.5);
   }
-  graph(c, scene);
   c.drawImage(logo, 64, 59, 44, 39);
   type(c, "Unless", 120, 94, 46);
+  return { canvas, c };
+}
+
+export function paint(scene: Scene, film = false) {
+  const { canvas, c } = surface(film);
+  graph(c, scene);
   headline(c, scene.title);
   type(c, scene.caption, 64, 566, film ? 28 : 23, true);
   return canvas;

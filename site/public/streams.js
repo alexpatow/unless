@@ -1,3 +1,5 @@
+import { story } from "./story.js";
+
 // Each instance is a strand from the underlying SVG. Sample it with a
 // fine grain of points and give the strands depth near the pointer.
 const vertex = `#version 300 es
@@ -158,17 +160,6 @@ function render(plot, flows, motion) {
   };
 }
 
-// The three low bits indicate withdrawn sources. The build evaluates all
-// eight combinations in Rust. Playback reveals the first edit in two beats.
-const story = [
-  { mask: 6, text: "A piece of evidence arrives." },
-  { mask: 6, text: "It supports the first claim. One requirement remains." },
-  { mask: 2, text: "The other claim gains support. The decision becomes possible." },
-  { mask: 0, text: "A second, independent source supports the first claim." },
-  { mask: 1, text: "The original source is withdrawn." },
-  { mask: 1, text: "The decision holds. The second source is now essential." },
-];
-
 function interactiveGraph(plot) {
   const states = JSON.parse(plot.dataset.states);
   const sources = [...plot.querySelectorAll("[data-source]")];
@@ -199,25 +190,26 @@ function interactiveGraph(plot) {
   }
 
   function update(restart = false) {
+    const pending = story[step]?.pending;
     const visible = sources.map((button, i) => {
       const present = !(mask & (1 << i));
       button.setAttribute("aria-pressed", String(present));
       return present;
     });
     results.forEach((node, i) => {
-      const supported = states[mask][i] && step !== 0;
+      const supported = states[mask][i] && !pending;
       visible.push(supported);
       node.toggleAttribute("data-off", !supported);
       node.toggleAttribute(
         "data-trace",
         step === story.length - 1 || (step === 1 && i === 0) || (step === 3 && i === 2),
       );
-      const standing = step === 0 && i === 0 ? "pending" : supported ? "supported" : "unsupported";
+      const standing = pending && i === 0 ? "pending" : supported ? "supported" : "unsupported";
       node.setAttribute("aria-label", node.dataset.result + " " + standing);
     });
     // Keep the first incoming strand separate while revealing its effect.
     const [a, b, c, first, second, decision] = visible;
-    const paths = [a, a && step !== 0, b, c, first, second, decision];
+    const paths = [a, a && !pending, b, c, first, second, decision];
     flows.forEach((group, i) => group.toggleAttribute("data-off", !paths[i]));
     plot.toggleAttribute("data-waiting", !decision);
     animate?.(paths, restart);
