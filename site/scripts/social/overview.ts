@@ -99,7 +99,7 @@ function node(c: Pen, index: number, active: number, pulse: number) {
 
 export function overview(t: number, phase: number, graph: Graph) {
   const { c, canvas } = surface(true);
-  text(c, "A Rust library for reasoning", 64, 135, 26, "#545450");
+  text(c, "An MCP server for research", 64, 135, 26, "#545450");
   const step = edits.findLastIndex((start) => t >= start);
   const elapsed = t - (edits[step] ?? 0);
   const prev = state(step - 1, graph),

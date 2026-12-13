@@ -2,7 +2,7 @@
 import Layout from "../components/Layout.astro";
 import { cls, s, o, description, icon } from "../ui";
 import { reasoningPlate } from "../components/graph";
-import { examples, graph, snippet } from "../../.generated/guide.json";
+import { examples, graph } from "../../.generated/guide.json";
 ---
 
 <Layout title="Unless — The future has dependencies">
@@ -17,7 +17,7 @@ import { examples, graph, snippet } from "../../.generated/guide.json";
         <p class={cls(o.intro)}>{description}</p>
         <div class={cls(o.calls)}>
           <a class={cls(o.call)} href="/docs/getting-started/">
-            Get started <Fragment set:html={icon("arrow", 16)} />
+            Connect Unless <Fragment set:html={icon("arrow", 16)} />
           </a>
           <a class={cls(o.call, o.secondary)} href="/examples/">
             Explore examples <Fragment set:html={icon("arrow", 16)} />
@@ -59,66 +59,35 @@ import { examples, graph, snippet } from "../../.generated/guide.json";
       </figcaption>
     </figure>
     <script is:inline type="module" src="/streams.js"></script>
-    <section class={cls(o.rule, o.columns)}>
+    <section class={cls(o.rule,o.columns)}>
       <div>
-        <h2 class={cls(o.heading)}>What needs to be true?</h2>
-        <p class={cls(o.text)}>
-          A decision can outlive the conversation where you made it. Write down what you’d have to believe to
-          say yes, then connect each belief to the evidence behind it.
-        </p>
-        <p class={cls(o.text)}>
-          At CERN, two experiments reported a new particle on the same day. Suppose you’ve already recorded
-          the ATLAS result. When CMS reports the same finding, do you send another alert?
-        </p>
-        <div class={cls(s.links)}>
-          <a class={cls(s.link)} href="/docs/why-unless/">
-            Why Unless? <Fragment set:html={icon("arrow")} />
-          </a>
-        </div>
+        <h2 class={cls(o.heading)}>What do we already know?</h2>
+        <p class={cls(o.text)}>You saved two reports months apart. Today you have a question that makes them worth reading together.</p>
+        <div class={cls(s.links)}><a class={cls(s.link)} href="/examples/orbit/">Read the original reports <Fragment set:html={icon("arrow")} /></a></div>
       </div>
-      <div class={cls(o.program)}>
-        <div class={cls(o.eyebrow)}>CERN · Two experiments, one finding</div>
-        <Fragment set:html={snippet} />
-        <p class={cls(o.text, o.small)}>
-          In this model, either observation is enough. CMS changes the evidence behind the finding. The
-          finding still holds, even if you set ATLAS aside.{" "}
-          <a class={cls(s.docLink)} href="/examples/cern/">
-            See the full reconstruction
-          </a>
-          .
-        </p>
+      <div>
+        <div class={cls(o.eyebrow)}>A conversation with your agent · Replay</div>
+        <h3 class={cls(o.prompt)}>“Could we test a data center in orbit? Start with what I’ve already saved.”</h3>
+        <p class={cls(o.text)}>A computer ran for over a year on the space station. A separate team linked two machines with light in a lab. Put those results together and you have a reason to test whether two satellites can do the same thing in motion.</p>
+        <p class={cls(o.text)}>There’s still an open question about the cost of getting them there.</p>
+        <details class={cls(o.disclosure)}>
+          <summary class={cls(o.source)}>What would saving that connection change?</summary>
+          <p class={cls(o.text)}>The two existing findings would support a new proposal for a flight test. The commercial case would still need a launch price assumption. Your agent can preview that change in Unless before you decide to keep it.</p>
+          <div class={cls(s.links)}><a class={cls(s.link)} href="/docs/discovery/">How discovery works <Fragment set:html={icon("arrow")} /></a></div>
+        </details>
       </div>
     </section>
-    <section class={cls(o.rule, o.columns)}>
+    <section class={cls(o.rule,o.columns)}>
       <div>
-        <h2 class={cls(o.heading)}>Inside your application</h2>
+        <h2 class={cls(o.heading)}>Pick up in a new conversation.</h2>
         <div class={cls(s.links)}>
-          <a class={cls(s.link)} href="/docs/integration/">
-            Integration guide <Fragment set:html={icon("arrow")} />
-          </a>
-          <a class={cls(s.link)} href="/docs/technical-specs/">
-            Technical specs <Fragment set:html={icon("arrow")} />
-          </a>
+          <a class={cls(s.link)} href="/docs/getting-started/">Connect Unless <Fragment set:html={icon("arrow")} /></a>
+          <a class={cls(s.link)} href="/docs/mcp/">MCP tools <Fragment set:html={icon("arrow")} /></a>
         </div>
       </div>
       <div>
-        <p class={cls(o.text, o.first)}>
-          Unless runs in your Rust process using the standard library. Your application reads reports, checks
-          measurements and decides which evidence to accept. Pass the engine a source ID and the claim it
-          supports or challenges.
-        </p>
-        <p class={cls(o.text)}>
-          A watch gives you the old explanation, the new one and the path between the edit and the decision.
-          Update a memo when a reason changes. Bring the decision back for review when its last justification
-          falls away.
-        </p>
-        <p class={cls(o.text)}>
-          Keep the graph in memory, save it in SQLite, or let an agent query it through the{" "}
-          <a class={cls(s.docLink)} href="/docs/mcp/">
-            MCP server
-          </a>
-          .
-        </p>
+        <p class={cls(o.text,o.first)}>Connect your own Unless server to ChatGPT, Claude or another client that speaks the Model Context Protocol. Your assistant reads the material, follows clues and suggests how the evidence fits together. You decide what to save.</p>
+        <p class={cls(o.text)}>Unless keeps each source linked to the claims you used it for. Bring a new report next month and ask which decisions it touches, what changed and why.</p>
       </div>
     </section>
     <section class={cls(o.cases)}>
@@ -137,7 +106,7 @@ import { examples, graph, snippet } from "../../.generated/guide.json";
             <div class={cls(o.caseName)}>{title}</div>
             <p class={cls(o.summary)}>{summary}</p>
           </div>
-          <span class={cls(o.method)}>{method}()</span>
+          <span class={cls(o.method)}>{method}</span>
           <Fragment set:html={icon("arrow", 22)} />
         </a>
       ))}

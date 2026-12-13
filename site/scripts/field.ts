@@ -80,7 +80,7 @@ const moments = [
     stage: "cold",
     label: "The next experiment",
     title: "The third team can head out.",
-    body: "The recorder passed its cold chamber test. Only the glacier team gets a new alert. The other designs never depended on this result.",
+    body: "The recorder passed its cold chamber test. Only the glacier team’s decision changes. The other designs never depended on this result.",
     detail: "Each team recorded what it needed. None had to predict where the answer would come from.",
     next: "Start again",
   },

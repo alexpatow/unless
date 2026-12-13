@@ -1,6 +1,14 @@
 # Why Unless?
 
-Unless is a Rust library that tracks why you made a decision. Change one piece of evidence and it shows you which conclusions still hold.
+Unless is an MCP server for research that spans conversations. Keep an observation with its source today. Months later, ask a different question and find out which earlier observations matter together.
+
+## What do we already know?
+
+Suppose you’re trying to understand the cost of a ride. Your notes include a price sheet, a comparison of driver hours and a survey that asked riders where they would have gone instead. Each came from a different conversation.
+
+Ask your assistant to find those records, tell you what they can establish together and show you the weakest link. You can stop there. If you decide to use the connection, Unless can save the reasoning and the evidence it rests on.
+
+[Start the Uber case in 2010](/examples/uber/) · [Connect Unless](/docs/getting-started/)
 
 ## What became possible?
 
@@ -14,7 +22,7 @@ What would you have watched that day? The announcement answered one question. Th
 | Relocation to the new airfield | Pending | Landed |
 | Begin the next phase | Missing a reason | Supported |
 
-In [our reconstruction of Ingenuity’s fifth flight](/examples/ingenuity/), a watch follows the proposed transition. When the landing report arrives, the watch tells you which decision is ready and which requirement just changed.
+In [our reconstruction of Ingenuity’s fifth flight](/examples/ingenuity/), the agent adds the landing report. The receipt shows both the newly supported requirement and the decision it unlocks.
 
 ## What needs to be true?
 
@@ -34,4 +42,4 @@ Look for decisions that outlive the conversation where you made them. The work p
 
 For a decision you can settle by looking up one value, a saved query may be enough. For a known date, set a reminder. The interesting case is when you recognize the new fact and have forgotten what depended on it.
 
-[Try it on your own history](/docs/evaluation/) · [Plan an integration](/docs/integration/) · [Read the technical specs](/docs/technical-specs/)
+[Try it on your own history](/docs/evaluation/) · [Host a server](/docs/integration/) · [Read the technical specs](/docs/technical-specs/)

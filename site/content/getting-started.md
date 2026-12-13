@@ -1,56 +1,50 @@
-# Getting started
+# Connect Unless
 
-Two experiments at CERN reported a new particle on July 4, 2012. If you already knew about ATLAS, what did you learn from CMS?
+Unless gives your assistant a shared record of claims, sources and decisions. Connect to a server you control. The examples on this site are replays, so you can explore them without an account.
 
-## Run the CERN example
+## Choose a connection
 
-From the repository root, install the pinned tools and run the program.
+**ChatGPT or Claude** · If you already host Unless, add the HTTPS address ending in `/mcp` as a remote OAuth connector in your client. Sign in with the owner account and approve the connection. For a new instance, follow the [hosting guide](/docs/integration/).
+
+**Desktop clients with local tools** · With Docker running, build the image from the [public repository](https://github.com/alexpatow/unless). A local connection needs no provider account or model key on the server.
 
 ```sh
-mise install
-cargo run --quiet --example cern
+git clone https://github.com/alexpatow/unless.git
+cd unless
+docker build -t unless-mcp:local .
 ```
 
-```text
-Supported  Sources: 1
-Supported  Sources: 2
+Add the following entry to your client’s MCP configuration. Keep existing servers if you have them. The named volume preserves your graph when the client closes.
+
+```json
+{
+  "mcpServers": {
+    "unless": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "--network", "none", "-v", "unless-data:/data", "unless-mcp:local"]
+    }
+  }
+}
 ```
 
-The same finding appears twice. To see what changed, follow the three parts of `crates/unless/examples/cern.rs`. We enter the two results one at a time so we can inspect each step.
+Reload the client. Ask it to run `list_claims` on Unless. A new graph returns an empty list and revision zero.
 
-## Watch one claim
+## Save a finding
 
-Start with the finding both experiments reported. Save the claim handle and open a watch at the engine’s current revision. The watch will report changes from here on.
+Start with one paragraph from a paper, a memo or a meeting. You can try this with the [ATLAS paper](https://arxiv.org/abs/1207.7214).
 
-{{excerpt:cern:0}}
+> ATLAS reported a new particle near 126 GeV. Save that observation with arXiv:1207.7214 as the source. Show me the exact wording before you save it.
 
-## Record ATLAS
+Read the proposed claim. The observation establishes a signal in a mass range. Leave the particle’s precise identity open. If the wording looks right, tell the assistant to save it.
 
-In this reconstruction, either experiment can support the finding independently. Enter ATLAS first and ask the watch what changed.
+## Start a fresh conversation
 
-{{excerpt:cern:1}}
+Use the same server. Give your assistant the [CMS result](https://arxiv.org/abs/1207.7235) and ask a question.
 
-The finding moved from `Unsupported` to `Supported`. ATLAS is critical because setting it aside would leave the claim without support.
+> Did we already have evidence for a new particle near 125–126 GeV? Preview counting CMS as a second independent reason. What would change if we set ATLAS aside?
 
-## Record CMS
+Your agent can find the earlier claim, preview the new reason and test the combined edits. Either experiment alone supports this narrow finding in [our reconstruction](/examples/cern/). The answer stays the same while the dependency on ATLAS disappears. Nothing in a preview changes your saved record.
 
-Give CMS its own reason for the same claim. Before reading the assertions, decide whether you’d send another alert.
+## Bring your own question
 
-{{excerpt:cern:2}}
-
-[`grounds_changed()`](/api/unless/struct.Change.html#method.grounds_changed) is true because the explanation now includes CMS. [`standing_changed()`](/api/unless/struct.Change.html#method.standing_changed) is false because the finding already had support. A memo should cite both papers. An alert about a newly supported finding should fire only once.
-
-## Set one result aside
-
-Try adding these lines just before `Ok(())` in the same file, then rerun the command.
-
-```rs
-engine.withdraw(atlas)?;
-let change = engine.poll(&mut watch).unwrap();
-assert!(!change.standing_changed());
-assert_eq!(engine.critical_evidence(particle)?.len(), 1);
-```
-
-This is a hypothetical withdrawal. CMS alone now carries the finding. The decision holds, but the next withdrawal would change it.
-
-Read the [original sources and full program](/examples/cern/), [design a watch](/docs/designing-a-watch/) or [add Unless to your application](/docs/integration/).
+Try [finding connections](/docs/discovery/) across a few documents you know well. If the assistant cannot find your first observation, check that both conversations reached the same server and volume.

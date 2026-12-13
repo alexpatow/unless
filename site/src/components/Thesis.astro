@@ -1,0 +1,43 @@
+---
+import { cls, o } from "../ui";
+const { index } = Astro.props;
+const drafts = index === 4;
+const rows = [
+ ["Premium fare", "Demand unknown"],
+ ["Price + record week", "Premium rides"],
+ ["Lower fare + errands", "Everyday use"],
+ ["Fare + driver time", "Driver economics"],
+ ["Rider survey", "Wider market"]
+];
+const visible = rows.slice(index ? 1 : 0, Math.min(index + 1, rows.length));
+---
+<figure class={cls(o.record)}>
+  <figcaption class={cls(o.eyebrow)}>{index===0 ? "First observation" : drafts ? "Investment case · Preview" : "Investment case"}</figcaption>
+  <div class="thesis">
+  {visible.map(([from,to],i)=>(
+    <div class="pair">
+      <span>{from}</span>
+      <svg viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+        {Array.from({length:15},(_,j)=><path d={`M0 24 C44 ${j*2+10} 56 ${j*2+10} 100 24`}/>)}
+        {index>=4 && (i===1 || i===2) && <path class="join" d={`M100 24 C58 24 61 ${(3-i)*48+24} 100 ${(3-i)*48+24}`}/>}
+      </svg>
+      <span class:list={["end",{open:index===0||(drafts&&i===3)}]}>{to}</span>
+    </div>
+  ))}
+  </div>
+</figure>
+<style>
+  figure{margin-inline:0;margin-bottom:0}
+  .thesis{margin-top:12px}
+  .pair{display:grid;grid-template-columns: minmax(0,1.1fr) 24% minmax(0,1fr);align-items:center;font-size:clamp(13px,1.15vw,16px);line-height:1.15;letter-spacing:-.02em}
+  .pair>span:first-child{text-align:right}
+  svg{display:block;width:100%;height:48px;overflow:visible}
+  path{fill:none;stroke:currentColor;opacity:.17;stroke-width:.7}
+  path.join{stroke:#ed511a;opacity:.85;stroke-width:1.6}
+  .end,.pair>span:first-child{position:relative}
+  .end:before,.pair>span:first-child:after{content:"";position:absolute;top:50%;transform:translateY(-50%);border-radius:50%;width:10px;height:10px;background:#191919;right:-5px}
+  .pair>span:first-child{padding-right:14px}
+  .end{padding-left:14px;font-weight:520}
+  .end:before{left:-5px;background:#ed511a}
+  .open:before{background:#fcfcfa;box-shadow:inset 0 0 0 1.5px #ed511a}
+</style>

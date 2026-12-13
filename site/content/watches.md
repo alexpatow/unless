@@ -1,45 +1,27 @@
-# Watches and replay
+# What changed?
 
-Watch the conclusion you care about. Unless follows the reasons upstream, including dependencies added after the watch began.
+When a second experiment sees the same particle, should your agent interrupt you? It depends on what you asked it to track.
 
-## Start with a snapshot
+## Two kinds of change
 
-Read an explanation and keep its revision. A watch starts immediately after that revision. You can register it after a write and still receive the intervening change.
+| Question | Signal |
+| --- | --- |
+| Can we act now? | A transition into Supported |
+| Should we reopen the decision? | A transition out of Supported |
+| Did the reasons change? | Direct or upstream evidence changed, even if the answer held |
 
-```rust
-use unless::{Engine, Error};
+An edit receipt puts transitions in `changed` and other changes to the evidence in `grounds_only`. When a claim first appears, its previous standing is null.
 
-fn main() -> Result<(), Error> {
-    let mut e = Engine::new();
-    let delivery = e.claim("The shipment arrived");
-    let invoice = e.claim("Release payment");
-    let scan = e.support(delivery, "Depot scan")?;
-    e.support_if(invoice, "Pay on delivery", &[delivery])?;
+If you care about the finding, the first CERN observation is enough. If you’re waiting for independent corroboration, record a separate claim that requires both experiments. The second observation changes that claim’s standing. [Try the CERN example](/examples/cern/).
 
-    let before = e.explain(invoice)?;
-    e.withdraw(scan)?;
-    let mut watch = e.watch(invoice, before.revision)?;
-    let event = e.poll(&mut watch).unwrap();
-    assert_eq!(event.path, [delivery, invoice]);
-    assert!(event.standing_changed());
-    assert_eq!(e.explain_at(invoice, before.revision)?, before);
-    assert!(e.poll(&mut watch).is_none());
-    Ok(())
-}
-```
+## Pick up where you left off
 
-## Read an alert
+> Review changes since the revision in my note. Start with decisions that changed. Then tell me which ones now depend on a single source.
 
-- `reason` and `cause` identify the edit that set the change in motion.
-- `path` traces one shortest route from the changed claim to the watched conclusion.
-- `before` and `after` preserve both explanations. Their `grounds` are the immediate arguments and `upstream` contains the evidence behind them.
+Use `changes_since` with a claim key and `after`. For a first review, use `from_creation: true`. Follow `next_revision` until `has_more` is false. Keep the final cursor with your note.
 
-Use [`grounds_changed()`](/api/unless/struct.Change.html#method.grounds_changed) to detect changes in the reasons, including upstream evidence. Use [`standing_changed()`](/api/unless/struct.Change.html#method.standing_changed) to check whether the claim moved between standings. In the [CERN example](/examples/cern/), the second observation changes only the grounds.
+Each event shows one example path and the affected branches. Ask for `audit: true` to inspect both snapshots and the edit. The agent can check `critical_evidence` at each revision to find a new single point of failure.
 
-Two arguments can fall away together because they share one premise. The subscriber gets one net change for that claim and revision. A change behind an inactive argument stays quiet if the explanation is unchanged.
+## Who starts the review?
 
-## Resume later
-
-Poll until you get `None`. New writes can make the same cursor readable again. To resume from an event, start another watch at `event.after.revision`. To repeat an interval, start at its original revision.
-
-A revision belongs to the engine that produced it. Use the same engine for every handle. The host chooses how to checkpoint a decision and which changes deserve an action.
+The server answers when a client asks. To run a recurring check, schedule the request in your agent or another host. Keep a cursor for each claim you follow. Unless itself does not send notifications.

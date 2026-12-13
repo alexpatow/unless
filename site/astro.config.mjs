@@ -5,5 +5,11 @@ export default defineConfig({
   output: "static",
   trailingSlash: "always",
   publicDir: "./.generated/public",
-  redirects: { "/docs/": "/docs/why-unless/" },
+  redirects: {
+    "/api/unless/": "/docs/mcp/",
+    "/docs/": "/docs/why-unless/",
+    "/docs/model/": "/docs/technical-specs/",
+    "/docs/release/": "/docs/field-trials/",
+    "/docs/designing-a-watch/": "/docs/watches/",
+  },
 });

@@ -1,117 +1,159 @@
-// The historical record and the modeling decisions are intentionally separate.
-// Each section is paired with one block of a runnable Rust program.
+import { uber } from "./uber";
+import { preview, claim, reason, observe, rule, read, call, save } from "./calls";
+const flight = rule(
+  "orbit.test",
+  "Propose a distributed computing flight test",
+  "Both precedents are needed",
+  ["orbit.compute", "orbit.link"],
+);
 export const cases = [
-  {
-    slug: "uber",
-    question: "Why now?",
-    lesson:
-      "Combine an old problem with two new capabilities. See why the same evidence can justify a pilot and leave expansion an open question.",
-    year: "2005–10",
-    topic: "Timing",
-    title: "Why Uber became possible",
-    summary:
-      "San Francisco already had a pickup problem. What changed in 2008 that made it worth testing a car service on an iPhone?",
-    method: "support_if",
-    steps: [
-      {
-        title: "2005 · The cab that never came",
-        text: "In [San Francisco’s taxi availability study](https://archives.sfmta.com/cms/rtaxi/documents/2005TaxiAvailabilityStudy.pdf#page=4), 35% of dispatched taxis never arrived. On Friday and Saturday evenings, between 6 p.m. and midnight, the figure reached 72%. A rider could get through to a dispatcher and still be stranded.",
-        model:
-          "That gives us evidence of unreliable pickup. It tells us little about growth in demand. For this pilot, we also require a way to distribute an app and a way for the phone to locate the rider.",
-      },
-      {
-        title: "July 2008 · Two things arrive together",
-        text: "Apple reported [more than ten million App Store downloads](https://www.apple.com/newsroom/2008/07/14iPhone-App-Store-Downloads-Top-10-Million-in-First-Weekend/) in the first weekend. The [iPhone 3G shipped with GPS](https://www.apple.com/newsroom/2008/07/14Apple-Sells-One-Million-iPhone-3Gs-in-First-Weekend/). A rider could install an app and use the phone to say where to send a car.",
-        model:
-          "Enter the two reports one at a time. Distribution alone leaves the pilot short of a requirement. When we add GPS, `support_if` joins those two developments to the three-year-old pickup problem. The pilot becomes `Supported`.",
-      },
-      {
-        title: "2010 · A test worth running",
-        text: "In [his account of Uber’s founding](https://www.uber.com/us/en/newsroom/ubers-founding/), Travis Kalanick describes a three-car test in New York in January 2010 and the San Francisco launch on May 31. The early idea was a private car on demand.",
-        model:
-          "Would riders keep paying more for reliable pickup? We make that a requirement for expansion. Neither the taxi survey nor Apple’s announcements answer it. The model supports testing the idea while leaving expansion `Unsupported`.",
-      },
-      {
-        title: "What if the phone couldn’t locate you?",
-        text: "A rider could still type a street address. Would that be the same experiment?",
-        model:
-          "Withdraw GPS in a preview. Our particular pilot loses support because we required automatic location. A version that accepts a typed address would need another route to support. The original decision stays intact.",
-      },
-    ],
-  },
+  uber,
   {
     slug: "orbit",
-    question: "Which bet depends on cheaper launches?",
-    lesson:
-      "Take one price forecast out of two decisions. The commercial case loses support. The flight experiment still makes sense.",
+    question: "What would you still test if the launch forecast disappeared?",
+    lesson: "Separate the evidence for a flight experiment from the cost of running an orbital data center.",
     year: "2017–25",
     topic: "Sensitivity",
     title: "Data centers in space?",
-    summary: "Would you still send two computers into orbit if launch prices never came down?",
+    summary: "What would still justify a flight test if you set the launch price forecast aside?",
     method: "what_if_withdraw",
     steps: [
       {
         title: "2017 · A server on the space station",
         text: "Hewlett Packard Enterprise sent a high-performance computer to the International Space Station. [NASA describes how it kept running](https://spinoff.nasa.gov/node/11565) for more than a year and a half. Putting a computer in orbit was already possible.",
-        model:
-          "Keep that first claim narrow. A computer operating inside a space station tells us little about the cost of running an entire fleet of satellites.",
+        ask: "Keep this result. What did it establish?",
+        answer:
+          "A high-performance computer ran aboard the ISS. We still need a result for the link between computers.",
+        calls: [
+          save(
+            ...observe(
+              "orbit.compute",
+              "A high-performance computer worked in orbit",
+              "https://spinoff.nasa.gov/node/11565",
+            ),
+          ),
+          read("orbit.compute"),
+        ],
       },
       {
         title: "2025 · Can the computers talk to each other?",
         text: "In a lab, [Google’s Project Suncatcher](https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/) demonstrated an optical link carrying 800 gigabits per second in each direction. The team proposed testing distributed computing on two satellites.",
-        model:
-          "Our rule combines the ISS result with the bench test to support a flight experiment. How the link performs between moving satellites is precisely what the experiment would investigate.",
+        ask: "Do we have enough to propose a flight test?",
+        answer:
+          "Yes, if the space station result and the bench test are the two prerequisites. The flight is where we find out whether the link works between moving satellites.",
+        calls: [
+          save(
+            ...observe(
+              "orbit.link",
+              "An optical link carried 800 Gbps in each direction on the bench",
+              "https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/",
+            ),
+          ),
+          call("list_claims", {}),
+          read("orbit.compute"),
+          read("orbit.link"),
+          preview(...flight),
+        ],
       },
       {
         title: "The price of getting there",
         text: "Google modeled a scenario in which launch prices fall below $200 per kilogram by the mid-2030s. At that price, its estimate for launch and operations approaches the electricity bill of a comparable terrestrial facility per kilowatt-year. That comparison covers only part of the cost of a data center.",
-        model:
-          "Suppose an analyst accepts the forecast for planning. Pursuing this particular cost case requires both the technical rationale and the price assumption. `Supported` records what the analyst accepts. The price remains a forecast.",
+        ask: "Use the price scenario for planning. Keep it separate from the test results.",
+        answer:
+          "The low-cost case now has two requirements. The flight test has a technical rationale, and we’ve accepted a forecast about the price of getting to orbit.",
+        calls: [
+          save(
+            ...flight,
+            ...observe(
+              "orbit.cheap",
+              "Assume launch prices fall below $200/kg by the mid-2030s",
+              "https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/",
+            ),
+            ...rule("orbit.cost", "Investigate the low-cost case", "Technical case plus launch price", [
+              "orbit.test",
+              "orbit.cheap",
+            ]),
+          ),
+          read("orbit.cost"),
+        ],
       },
       {
-        title: "Leave launch prices where they are",
-        text: "A skeptic declines to count the forecast. Which proposal should come off the agenda?",
-        model:
-          "Ask `dependents` which decisions use the forecast. Only the cost case appears. Preview withdrawing the forecast there with `what_if_withdraw`. The cost case loses support. The flight test still has both of its premises, and the saved assessment stays intact.",
+        title: "Set the forecast aside",
+        text: "A colleague is happy to test the hardware but won’t rely on a price projection. Does that change the experiment?",
+        ask: "Set the price forecast aside. Which proposal can we still defend?",
+        answer:
+          "Both prerequisites for the flight test still hold. The commercial case loses a premise. We haven’t assumed launch prices will stay flat. We’ve left that question open.",
+        calls: [
+          call("dependents", { claim: "orbit.cheap" }),
+          call("what_if_withdraw", { claim: "orbit.cost", reasons: ["orbit.cheap.source"] }),
+          read("orbit.test"),
+        ],
       },
     ],
   },
   {
     slug: "ingenuity",
-    question: "What’s still missing?",
-    lesson:
-      "Give a decision two requirements with support_if. Watch it become possible when a flight report satisfies the last one.",
+    question: "What becomes possible after one flight?",
+    lesson: "Find the mission that was waiting on a landing report.",
     year: "2021",
     topic: "Discovery",
     title: "A second mission for Ingenuity",
     summary: "Flying on Mars was possible. What had to happen before the helicopter could start scouting?",
-    method: "support_if",
+    method: "impact",
     steps: [
       {
         title: "A new job for the helicopter",
         text: "Ingenuity went to Mars to prove it could fly. By April, NASA saw a chance to find out how a helicopter could help a rover explore. [JPL described the change of plan](https://www.jpl.nasa.gov/news/nasas-ingenuity-helicopter-to-begin-new-demonstration-phase/).",
-        model:
-          "We model the transition with two requirements. The team has a plan for the next phase and the helicopter has reached its new airfield. One call to `support_if` requires both.",
+        ask: "What would have to happen before scouting could start?",
+        answer:
+          "In this reconstruction we need both a plan and a move to the next airfield. Keep those conditions separate so we can see which one is missing.",
+        calls: [
+          save(
+            claim("mars.plan", "A plan for the next mission"),
+            claim("mars.move", "Reach the new airfield"),
+            ...rule("mars.scout", "Begin the new mission", "Plan and relocation", ["mars.plan", "mars.move"]),
+          ),
+          read("mars.scout"),
+        ],
       },
       {
         title: "April 30 · The plan",
         text: "Perseverance was ahead of schedule, and its science team would be working nearby. [NASA announced the new phase](https://www.jpl.nasa.gov/news/nasas-ingenuity-helicopter-to-begin-new-demonstration-phase/) with two transition flights still to complete.",
-        model:
-          "Record the announcement and watch the transition. The plan has support. The move is still ahead, so the combined claim is `Unsupported`.",
+        ask: "Record the plan. Are we ready?",
+        answer: "The plan has support. The move still needs a flight report.",
+        calls: [
+          save(
+            reason(
+              "mars.announcement",
+              "mars.plan",
+              "https://www.jpl.nasa.gov/news/nasas-ingenuity-helicopter-to-begin-new-demonstration-phase/",
+            ),
+          ),
+          read("mars.scout"),
+        ],
       },
       {
         title: "May 7 · The landing",
         text: "On its fifth flight, Ingenuity flew 129 metres south and landed at another airfield for the first time. [JPL marked the flight as the transition to the new phase](https://www.jpl.nasa.gov/news/nasas-ingenuity-mars-helicopter-completes-first-one-way-trip/).",
-        model:
-          "Add the landing report once. The watch on the next phase fires, and `change.path` leads back to the relocation. The April answer is still available through `explain_at`.",
+        ask: "Add the landing. Which decision changed?",
+        answer: "The relocation and the scouting decision both gained support. The April plan is unchanged.",
+        calls: [
+          save(
+            reason(
+              "mars.landing",
+              "mars.move",
+              "https://www.jpl.nasa.gov/news/nasas-ingenuity-mars-helicopter-completes-first-one-way-trip/",
+            ),
+          ),
+          call("impact", { before: 5, revision: 6 }),
+        ],
       },
     ],
   },
   {
     slug: "cern",
-    question: "Which sources are essential?",
-    lesson:
-      "Call critical_evidence before and after a second experiment reports the same finding. Both times the claim holds. Only the first time does it depend on a single source.",
+    question: "What does a second source buy us?",
+    lesson: "Find out when a finding stops depending on one detector.",
     year: "2012",
     topic: "Corroboration",
     title: "Two experiments, one new particle",
@@ -121,99 +163,163 @@ export const cases = [
       {
         title: "July 4 · A shared finding",
         text: "At [a seminar at CERN](https://home.cern/cern-experiments-observe-particle-consistent-with-long-sought-higgs-boson/), two teams presented evidence for a new particle around 125–126 GeV. Establishing its precise properties would take further work.",
-        model:
-          "Watch the narrow claim that a new particle was observed in this range. We enter the two results one at a time to see what each contributes. Both teams announced their findings that day.",
+        ask: "What exactly should we record?",
+        answer:
+          "Keep the claim narrow. The two teams observed a new particle in this mass range. We’ll consider its identity separately.",
+        calls: [save(claim("particle", "A new particle near 125–126 GeV"))],
       },
       {
         title: "The ATLAS result",
         text: "The [ATLAS paper](https://arxiv.org/abs/1207.7214) reports a neutral boson with a measured mass of 126.0 GeV, with uncertainties from the data and the measurement process.",
-        model:
-          "Accept this report as one reason. The claim gains support. At this point `critical_evidence` returns the ATLAS reason because removing it would leave the model with no supporting observation.",
+        ask: "Add ATLAS. What’s essential?",
+        answer:
+          "ATLAS is the sole reason so far. If we set that paper aside, there’s nothing left supporting the finding.",
+        calls: [
+          save(reason("atlas", "particle", "https://arxiv.org/abs/1207.7214")),
+          call("critical_evidence", { claim: "particle" }),
+        ],
       },
       {
         title: "The CMS result",
         text: "In a separate detector, [the CMS team](https://arxiv.org/abs/1207.7235) also saw a new particle. Its mass estimate was 125.3 GeV.",
-        model:
-          "Give the second report its own reason. The watch sees new grounds while the standing stays `Supported`. A reader tracking changes in standing alone would get one alert. Neither individual report is critical anymore under our rule that either one suffices.",
+        ask: "Count CMS independently. What changed?",
+        answer:
+          "We still have a finding. Now either paper can support it alone. Setting aside ATLAS would make CMS essential.",
+        calls: [
+          save(reason("cms", "particle", "https://arxiv.org/abs/1207.7235")),
+          call("changes_since", { claim: "particle", after: 2 }),
+          call("critical_evidence", { claim: "particle" }),
+          call("what_if_withdraw", { claim: "particle", reasons: ["atlas"] }),
+        ],
       },
     ],
   },
   {
     slug: "netflix",
-    question: "What did we believe at the time?",
-    lesson:
-      "Save the forecast, record the actual result, then use explain_at to recover the case an analyst saw in January.",
+    question: "What did we believe in January?",
+    lesson: "Read the original forecast after the quarter closes and trace the change back to the filing.",
     year: "2022",
     topic: "Monitoring",
     title: "The quarter Netflix missed its forecast",
     summary:
       "How do you update a growth assumption while keeping the reasoning behind the original forecast?",
-    method: "oppose",
+    method: "changes_since",
     steps: [
       {
         title: "January 20 · The forecast",
         text: "Netflix [forecast a net gain of 2.5 million paid memberships](https://www.sec.gov/Archives/edgar/data/1065280/000106528022000035/ex991_q421.htm) for the first quarter of 2022.",
-        model:
-          "An analyst uses the forecast as a threshold. We give that expectation one reason and save the January explanation. `Supported` means the analyst has a reason to expect the gain. The result is still unknown.",
+        ask: "Use management’s forecast as our working assumption.",
+        answer:
+          "The forecast supports a gain of at least 2.5 million. Save this revision for the earnings review.",
+        calls: [
+          save(
+            claim("netflix.q1", "Q1 2022 net paid additions reach 2.5 million"),
+            reason(
+              "netflix.guidance",
+              "netflix.q1",
+              "https://www.sec.gov/Archives/edgar/data/1065280/000106528022000035/ex991_q421.htm",
+            ),
+          ),
+          read("netflix.q1"),
+        ],
       },
       {
         title: "April 19 · The result",
         text: "Netflix [reported a net loss of 200,000 paid memberships](https://www.sec.gov/Archives/edgar/data/1065280/000106528022000144/ex991_q122.htm). Even excluding the impact of suspending service in Russia, the net gain would have been 500,000.",
-        model:
-          "The application compares the reported figure with the target. It records an opposing reason. While the forecast and the result both count, the engine reports `Contested`.",
+        ask: "Keep the forecast and add the reported result. Do they agree?",
+        answer: "The result falls short. While both reasons count, the claim is contested.",
+        calls: [
+          save(
+            reason(
+              "netflix.actual",
+              "netflix.q1",
+              "https://www.sec.gov/Archives/edgar/data/1065280/000106528022000144/ex991_q122.htm",
+              "against",
+            ),
+          ),
+          read("netflix.q1"),
+        ],
       },
       {
         title: "Which number counts?",
         text: "An analyst can still trace a January decision back to the guidance available at the time. The same guidance has a different role once the quarter is over.",
-        model:
-          "Our review rule gives the actual result precedence. We undercut the use of the forecast for this quarter. The opposing reason remains, so the claim becomes `Refuted`. Those two edits are our model of the review.",
+        ask: "Use the actuals to settle the quarter. Can I still read January’s case?",
+        answer:
+          "Yes. The reported loss now refutes the claim. At revision 2 the forecast was our only reason, and you can still inspect it.",
+        calls: [
+          save({
+            op: "undercut",
+            reason: "netflix.guidance",
+            source: "https://www.sec.gov/Archives/edgar/data/1065280/000106528022000144/ex991_q122.htm",
+            rationale: "The quarterly result supersedes guidance for this period",
+          }),
+          read("netflix.q1"),
+          call("changes_since", { claim: "netflix.q1", after: 2 }),
+          call("explain", { claim: "netflix.q1", revision: 2 }),
+        ],
       },
     ],
   },
   {
     slug: "bicep2",
-    question: "Can you keep the observation?",
-    lesson:
-      "Use undercut to challenge the inference from a signal to its cause. Check what survives when the inference falls away.",
+    question: "Can we keep the observation?",
+    lesson: "Challenge the interpretation and check what survives.",
     year: "2014–15",
     topic: "Reassessment",
     title: "What BICEP2 saw in the sky",
     summary: "When galactic dust could explain the signal, which part of the original finding still held?",
-    method: "undercut",
+    method: "explain",
     steps: [
       {
         title: "2014 · A pattern in the sky",
         text: "The [BICEP2 team measured excess B-mode polarization](https://arxiv.org/abs/1403.3985). One possible origin was gravitational waves from the early universe. The published paper also left room for dust to explain the entire excess.",
-        model:
-          "Give the measurement and its interpretation separate claims. We model one provisional inference under the initial dust estimates. A reason can count while its conclusion remains uncertain.",
+        ask: "Keep the observation separate from our interpretation.",
+        answer:
+          "The signal has its own source. A second reason connects the signal to the proposed origin under the early dust estimates.",
+        calls: [
+          save(
+            ...observe(
+              "sky.signal",
+              "The team measured excess B-mode polarization",
+              "https://arxiv.org/abs/1403.3985",
+            ),
+            ...rule(
+              "sky.origin",
+              "Primordial gravitational waves explain the excess",
+              "Provisional interpretation under early dust estimates",
+              ["sky.signal"],
+            ),
+          ),
+          read("sky.origin"),
+        ],
       },
       {
         title: "How much depends on dust?",
         text: "What would be left if a reviewer stopped relying on those estimates? This is a question we can ask of the model before reading the later result.",
-        model:
-          "Pass the inference to `what_if_withdraw`. The interpretation loses its only support in the preview. The live explanation stays the same and the watch stays quiet.",
+        ask: "Preview setting aside that interpretation.",
+        answer: "The proposed origin loses support. The detector measurement still stands.",
+        calls: [
+          call("what_if_withdraw", { claim: "sky.origin", reasons: ["sky.origin.rule"] }),
+          read("sky.signal"),
+        ],
       },
       {
         title: "2015 · A wider view",
         text: "The [joint analysis with Keck and Planck](https://arxiv.org/abs/1502.00612) found strong evidence for dust. The combined data [could not establish a primordial gravitational-wave signal](https://www.esa.int/articles/about-us/directorates/science/planck/planck-gravitational-waves-remain-elusive).",
-        model:
-          "Undercut the inference. The measured excess still stands. The cosmic interpretation becomes `Unsupported`. To call it `Refuted` we would need a reason against it.",
+        ask: "Accept the objection to the inference. What do we still know?",
+        answer:
+          "We’ve kept the signal and the record of why we once interpreted it this way. The origin is unresolved. The joint analysis leaves us without a reason to assert it.",
+        calls: [
+          save({
+            op: "undercut",
+            reason: "sky.origin.rule",
+            source: "https://arxiv.org/abs/1502.00612",
+            rationale: "Dust can account for the signal",
+          }),
+          read("sky.origin"),
+          read("sky.signal"),
+        ],
       },
     ],
   },
 ];
-
-export type Case = (typeof cases)[number] & {
-  source: string;
-  blocks: string[];
-  output: string;
-};
-
-export function readCase(item: (typeof cases)[number], source: string, output: string): Case {
-  // Break at the example's timeline comments, preserving all executable lines.
-  const body = source.match(/fn main\(\) -> Result<\(\), Error> \{\n([\s\S]+)\n    Ok\(\(\)\)\n\}/)?.[1];
-  const blocks = body?.replace(/^    /gm, "").split(/\n\n\/\/ [^\n]+\n/);
-  if (!blocks || blocks.length !== item.steps.length || !output.trim())
-    throw new Error(`Check the narrative and code blocks for ${item.slug}`);
-  return { ...item, source, blocks, output: output.trimEnd() };
-}

@@ -1,68 +1,45 @@
-# Integrating Unless
+# Host your own server
 
-Start where your application already records a decision. Give the user a way to attach the reason they would want to hear about again.
+One Unless server serves one owner and one graph. The assistant runs in your MCP client. The server stores accepted edits in SQLite and evaluates the consequences. It needs no model API key.
 
-## Add the crate
+For a local setup, follow [Connect Unless](/docs/getting-started/). Use a hosted server when your client needs an HTTPS endpoint.
 
-From a Cargo project beside your Unless checkout, run the following command. Adjust the path if you keep the library elsewhere.
+## Host it on Render
+
+Use the Dockerfile at the repository root. Create a single [Docker web service](https://render.com/docs/docker) on a paid plan. Set the Docker command to `/usr/local/bin/unless-mcp http` and the health check path to `/healthz`. Mount a [persistent disk](https://render.com/docs/disks) at `/data` for the SQLite file. Redeploys briefly interrupt service. Keep backups of the database.
+
+### Choose the owner
+
+Set `UNLESS_OWNER` to the provider and your numeric account ID. For GitHub, run `gh api user --jq .id` while signed in. For Google, use your OpenID Connect subject. Choose one provider for this graph.
+
+| Setting | GitHub | Google |
+| --- | --- | --- |
+| Owner format | `github:1234` | `google:1234` |
+| Provider console | [New OAuth app](https://github.com/settings/applications/new) | [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) |
+| Callback path | `/auth/github/callback` | `/auth/google/callback` |
+| Client ID variable | `GITHUB_CLIENT_ID` | `GOOGLE_CLIENT_ID` |
+| Client secret variable | `GITHUB_CLIENT_SECRET` | `GOOGLE_CLIENT_SECRET` |
+
+1. Connect [the repository](https://github.com/alexpatow/unless) to Render and set the owner. Unless uses Render’s hostname. For a custom domain, set `UNLESS_HOST` to the hostname alone.
+2. In your provider console, register the application. Use your HTTPS origin followed by the callback path, such as `https://your-service.onrender.com/auth/github/callback`. For Google choose a Web application.
+3. Save the client ID and secret in Render’s environment settings and redeploy. Keep the secret out of the repository and your MCP client.
+4. Add `https://your-service.onrender.com/mcp` to [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) or [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities) as a remote OAuth connector. Sign in as the owner and review the requesting app before allowing access.
+
+[Laravel social login](https://laravel.com/rust/docs/social-login) checks the identity you use to approve a connection. Unless uses [oauth-provider](https://docs.rs/oauth-provider/) to register MCP clients and issue separate access tokens. The connected app can read and write the entire graph. Keep client confirmation enabled for `apply_edits`.
+
+## Verify the connection
+
+Replace the hostname in these checks. Health should return `ok`. The metadata should name your server as the issuer and its `/mcp` URL as the resource. The last request should return `401` with a `WWW-Authenticate` challenge.
 
 ```sh
-cargo add --path ../unless/crates/unless
+base=https://your-service.onrender.com
+curl -fsS "$base/healthz"
+curl -fsS "$base/.well-known/oauth-protected-resource/mcp"
+curl -i "$base/mcp"
 ```
 
-For an agent that needs to read and update decisions, see [Using the MCP server](/docs/mcp/).
+Ask the connected client to run `list_claims`. An empty database starts at revision zero. The disk holds both `unless.sqlite3` for evidence and `unless.oauth.sqlite3` for grants. A restart clears pending sign-ins.
 
-## Capture one decision
+## Keep the record private
 
-Take [Ingenuity’s transition to a new mission](/examples/ingenuity/). A planning tool could record the announcement and watch the proposed transition. Ask what would still have to happen for that transition to go ahead.
-
-> Has the helicopter reached the new airfield?
-
-Save that as a separate claim. The announcement supports the plan. A flight report can establish that the helicopter arrived.
-
-## Map records to the graph
-
-| Your application keeps | Give Unless |
-| --- | --- |
-| Record ID, subject, period and exact wording | A claim handle you can reuse |
-| Document version, page and quoted passage | A source key for a direct reason |
-| Why the evidence applies | A reason with the claims it requires |
-| Decision, reviewer and date | A conclusion to watch and a revision to read from |
-
-Create a claim once per proposition. Reuse its handle in every argument that needs it. Make separate arguments when either would be enough on its own. Put premises together when you need all of them.
-
-A useful check is to imagine correcting one line of a source. If that edit should affect five decisions, trace all five back to the same claim before you build an importer.
-
-## Watch a decision in Rust
-
-The plan and the relocation are separate requirements. Create both claims before recording the announcement. When the landing report arrives, record it once against the relocation. The watch follows the path to the decision.
-
-{{example:ingenuity}}
-
-Run `cargo run --example ingenuity` from the checkout. The April explanation stays available through `explain_at`. In a long-running application, keep the watch with its engine and drain it after each batch of edits.
-
-## Handle an incoming correction
-
-Sometimes an observation changes how you interpret an earlier one. In the [BICEP2 reconstruction](/examples/bicep2/), the joint analysis gives a reviewer reason to question the inference from a measured pattern to primordial waves.
-
-Keep the reason handle when you call `support_if`. A reviewer can use it to preview the withdrawal and then challenge that particular inference. These lines come from the [complete program](/examples/bicep2/#run).
-
-{{excerpt:bicep2:2}}
-
-The measurement stays supported. The interpretation loses its justification. The next review can still show the evidence behind the earlier interpretation.
-
-## Route the result
-
-Look up the decision owner by the watched claim. Use the cause to show the correction, the path to explain why it matters and the earlier explanation to show what the reviewer relied on. Link back to sources the recipient is allowed to see.
-
-- **Standing changed.** Send the interpretation back to the reviewer.
-- **Only the reasons changed.** Refresh the evidence in the memo. A reviewer who follows sources may want this too.
-- **No change.** Skip the notification.
-
-The application owns the action. An approval can remain on file while its justification is under review.
-
-## Place the engine
-
-Keep the engine next to the code that accepts edits. One process can own the graph, apply reviewed changes in order and drain watches after each edit. A request handler can also read a snapshot and return the explanation directly.
-
-If decisions must survive a restart, keep a durable record of those edits in your application. [Storage and replay](/docs/history/) describes how to reconstruct the graph and resume delivery. For a first program, see [Getting started](/docs/getting-started/).
+Give access only to clients you trust with the entire graph. Store provider credentials in your host’s secret settings. Back up the volume before changing hosts. Test recovery on a separate service before relying on a backup. Local stdio clients have unrestricted access to their mounted graph.

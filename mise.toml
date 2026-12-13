@@ -28,8 +28,8 @@ description = "Find unused dependencies"
 run = "cargo machete"
 
 [tasks.test]
-description = "Run workspace tests and doctests"
-run = "cargo test --locked --workspace"
+description = "Run workspace tests, doctests and MCP example replays"
+run = ["cargo test --locked --workspace", "bun site/scripts/check-cases.ts"]
 
 [tasks.demo]
 description = "Revisit archived decisions after a price or trial change"
@@ -56,7 +56,7 @@ description = "Run the full CI suite"
 run = [{ task = "check" }, { task = "test" }, { task = "examples" }, { task = "site-build" }]
 
 [tasks.site-build]
-description = "Build the documentation and test the Rust snippets"
+description = "Build the documentation and social cards"
 run = ["bun install --cwd site --frozen-lockfile --ignore-scripts", "bun run --cwd site build"]
 
 [tasks.site]

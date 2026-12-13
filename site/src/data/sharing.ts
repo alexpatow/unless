@@ -9,35 +9,19 @@ export const cardPath = (path: string) => `/og${path}image.png`;
 export const summaries: Record<string, string> = {
   "why-unless":
     "Trace the evidence behind a decision and see what becomes possible when one missing requirement is met.",
-  "getting-started":
-    "Build your first evidence graph in Rust. Follow two experiments at CERN and see what changes when a second source confirms the first.",
-  monitoring:
-    "Follow a Netflix forecast through earnings day and see exactly when the original investment thesis needs another look.",
-  evaluation:
-    "Replay an old decision with the evidence you had at the time. Would Unless have told you anything you missed?",
-  "designing-a-watch":
-    "Two experiments reach the same conclusion. Should the second one trigger an alert? Choose which changes matter to your application.",
-  integration:
-    "Connect your application's decisions, source IDs and review process to the Unless Rust library.",
-  mcp: "Run Unless over MCP with SQLite and OAuth. Ask an agent to explain decisions and preview the effects of withdrawing evidence.",
-  "field-trials":
-    "Follow a battery requirement through three research projects and see how a single observation changes both.",
+  "getting-started": "Connect an MCP client and ask what a second observation at CERN adds to the first.",
+  monitoring: "Return to an investment thesis after an earnings report. Which assumptions still hold?",
+  evaluation: "Replay a decision using only the evidence available at the time.",
+  integration: "Host the Unless MCP server with SQLite, GitHub sign-in and OAuth.",
+  mcp: "Explore the MCP tools for tracing evidence, testing assumptions and reviewing proposed changes.",
+  "field-trials": "See how one observation can support several research projects.",
   discovery:
-    "Learn how to match new evidence to the requirements behind past decisions and choose which ones to revisit.",
-  history: "Save a history of edits and recover the reasons behind a decision at any revision.",
-  release:
-    "Trace a shared test result through two features and a release decision in a runnable Rust example.",
-  "technical-specs":
-    "Explore how the Rust engine evaluates claims, handles conflicting evidence and propagates changes through the graph.",
-  "claims-and-reasons":
-    "Model facts, assumptions and competing arguments. Keep an observation separate from the conclusion it supports.",
-  "what-if":
-    "Find the evidence a decision depends on and preview the effect of removing several sources together.",
-  watches:
-    "Track changes to a conclusion or its supporting reasons and resume a watch from a saved revision.",
-  errors: "Distinguish a missing reason from an invalid query and handle failed edits and retries.",
-  model:
-    "The reasoning model behind Unless, from alternative routes to support to conflicting evidence and historical replay.",
-  origins:
-    "Read the original research behind Unless, from truth maintenance to the problem of revisiting past decisions.",
+    "Extract figures from a report with your assistant and discover connections across earlier observations.",
+  history: "Recover the evidence behind a decision at an earlier revision.",
+  "technical-specs": "How Unless evaluates claims, handles conflicting evidence and propagates changes.",
+  "claims-and-reasons": "Keep an observation separate from the conclusion it supports.",
+  "what-if": "Preview what would happen if you withdrew several sources together.",
+  watches: "Review changes to a conclusion and its supporting reasons since your last visit.",
+  errors: "Recover from invalid edits, missing keys and stale revisions.",
+  origins: "Read the original research behind Unless, from truth maintenance to revisiting decisions.",
 };

@@ -39,12 +39,12 @@ function renderResults() {
     const rank = ({ title, section, body }) => {
       if (!section && title.toLowerCase().includes(query)) return 3;
       if (section.toLowerCase().includes(query)) return 2;
-      return body.toLowerCase().includes(`.${query}(`) ? 1 : 0;
+      return body.toLowerCase().includes(query) ? 1 : 0;
     };
     matches.sort((a, b) => rank(b) - rank(a));
   }
   results.replaceChildren();
-  if (!matches.length) results.textContent = "No matching sections. Try “evidence” or “watch”.";
+  if (!matches.length) results.textContent = "No matching sections. Try “evidence” or “preview”.";
   for (const match of matches) {
     const link = document.getElementById("result").content.firstElementChild.cloneNode(true);
     link.href = match.url;

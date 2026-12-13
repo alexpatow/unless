@@ -10,13 +10,13 @@ mkdirSync(directory, { recursive: true });
 type Beat = [number, string, number[], number];
 const films: Record<string, Beat[]> = {
   uber: [
-    [0, "Why Uber\nbecame\npossible", [1, 1, 1], 1],
-    [2.5, "35% of cabs\ndispatched\nnever arrived.", [1, 0, 0], 0],
-    [5.8, "Then came\nthe App Store.", [1, 1, 0], 0],
-    [8.3, "And GPS on\nthe iPhone.", [1, 1, 1], 1],
-    [10.8, "A pilot was\nworth trying.", [1, 1, 1], 1],
-    [13.3, "Would riders\nkeep paying\na premium?", [1, 1, 1], 1],
-    [16.4, "Why Uber\nbecame\npossible", [1, 1, 1], 1],
+    [0, "How big could\nUber get?", [1, 1, 1], 1],
+    [2.5, "A black car.\nUp to twice\nthe cab fare.", [1, 0, 0], 0],
+    [5.8, "Busy nights.\nToo few cars.", [1, 1, 0], 0],
+    [8.3, "Then a record\nweek for trips.", [1, 1, 1], 1],
+    [10.8, "Who’s missing\nfrom that\nnumber?", [1, 1, 1], 1],
+    [13.3, "Everyone who\nsaw zero cars\nand gave up.", [1, 1, 1], 1],
+    [16.4, "How big could\nUber get?", [1, 1, 1], 1],
   ],
   orbit: [
     [0, "Data centers\nin space?", [1, 1, 1], 1],
@@ -33,13 +33,13 @@ function caption(name: string, index: number) {
   if (name === "uber")
     return (
       [
-        "San Francisco · 2005–10",
-        "San Francisco · 2005",
-        "Apple · July 2008",
-        "iPhone 3G · July 2008",
-        "San Francisco · 2010",
-        "An open question",
-      ][index] ?? "San Francisco · 2005–10"
+        "San Francisco · July 2010",
+        "TechCrunch · July 2010",
+        "UberCab · September 2010",
+        "Uber · October 2010",
+        "Completed trips",
+        "What would you ask for next?",
+      ][index] ?? "San Francisco · July 2010"
     );
   if (name === "orbit")
     return (

@@ -11,7 +11,7 @@ const tabs = [
   ["Overview", "/"],
   ["Guide", "/docs/why-unless/"],
   ["Examples", "/examples/"],
-  ["Rust API", "/api/unless/"],
+  ["GitHub", "https://github.com/alexpatow/unless"],
 ];
 ---
 
@@ -22,6 +22,6 @@ const tabs = [
     class={cls(link, area === "desktop" && label === section && s.selected)}
   >
     {label}
-    {label === "Rust API" && <Fragment set:html={icon("external", 14)} />}
+    {label === "GitHub" && <Fragment set:html={icon("external", 14)} />}
   </a>
 ))}

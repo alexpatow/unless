@@ -24,6 +24,6 @@ In Unless, the reviewer decides how to treat the witness. The engine tracks whic
 
 Jon Doyle’s [A Truth Maintenance System, 1979](https://dspace.mit.edu/entities/publication/5377b306-4ecc-4687-b1f5-78cbb4a0543a) records justifications so a program can revise its beliefs and explain its actions. Johan de Kleer’s [An Assumption-Based TMS, 1986](https://dekleer.org/Publications/An%20Assumption-Based%20TMS.pdf) tracks sets of assumptions under which a conclusion follows.
 
-For an application, the practical question is whether two apparently independent reasons can fail together. Trace both studies back to their data. If they share a sample, one correction might affect both. [Try the shared sample example](/docs/what-if/).
+For an application, the practical question is whether two apparently independent reasons can fail together. Trace both studies back to their data. If they share a sample, one correction might affect both. [Test a withdrawal](/docs/what-if/).
 
-Unless borrows these questions. Its [evaluation rules](/docs/technical-specs/) describe precisely how the Rust engine answers them.
+Unless borrows these questions. Its [evaluation rules](/docs/technical-specs/) describe precisely how Unless answers them.

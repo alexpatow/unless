@@ -7,4 +7,4 @@ export function cls(...styles: Parameters<typeof stylex.attrs>) {
 }
 
 export const description =
-  "Unless is a Rust library that tracks what needs to be true for an idea to work. When evidence changes, see what becomes possible and what no longer holds.";
+  "Unless is an MCP server that remembers the evidence behind your decisions. Ask your AI assistant what you already know, what still needs to be true and what a new finding makes possible.";

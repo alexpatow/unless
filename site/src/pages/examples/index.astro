@@ -7,17 +7,16 @@ import { examples } from "../../../.generated/guide.json";
 <Layout
   title="Historical examples · Unless"
   section="Examples"
-  summary="What made Uber worth testing? Which assumptions would put data centers in space? Explore the sources and run the Rust behind each decision."
+  summary="Explore historical decisions through conversations with an MCP agent. Inspect the sources, the judgments and the exact calls to Unless."
 >
   <main class={cls(s.frame, o.cases)} id="main">
     <header class={cls(o.lead)}>
       <h1 class={cls(o.title)}>Choose a question</h1>
       <p class={cls(o.deck)}>
-        Run any case from the repository root. Compare your output with the results below, then follow each
-        call back to the historical record. The rules are our reconstruction.
+        Follow the evidence as it became available. The reports are historical. The conversations and the rules for acting on them are reconstructions.
       </p>
     </header>
-    {examples.map(({ slug, title, question, lesson, output, command }) => (
+    {examples.map(({ slug, title, question, lesson, year, topic, steps }) => (
       <section class={cls(o.rule, o.columns)}>
         <div>
           <h2 class={cls(o.subheading)}>{question}</h2>
@@ -29,8 +28,8 @@ import { examples } from "../../../.generated/guide.json";
           </div>
         </div>
         <div class={cls(o.program)}>
-          <Fragment set:html={command} />
-          <pre class={cls(o.output)}>{output}</pre>
+          <div class={cls(o.eyebrow)}>{year} · {topic}</div>
+          <p class={cls(o.prompt)}>“{steps[0].ask}”</p>
         </div>
       </section>
     ))}

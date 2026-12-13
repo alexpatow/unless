@@ -12,23 +12,8 @@ function cls(...styles: Parameters<typeof stylex.attrs>) {
   return stylex.attrs(...styles).class ?? "";
 }
 
-export function codeBlock(code: string, wrap = false, step = false) {
-  return `<pre class="${cls(s.pre, step && o.step)}"><button class="${cls(s.copy)}" aria-label="Copy code">${icon("copy")}</button><code class="${cls(s.sample, wrap && s.wrap)}">${code}</code></pre>`;
-}
-
-// Highlight only the Rust source we render directly from the crate.
-export function rust(source: string) {
-  const tokens =
-    /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|\b(?:use|pub|fn|let|mut|if|else|while|return|assert_eq|assert|println|Some|Ok)\b)/g;
-  return source
-    .split(tokens)
-    .map((token, i) => {
-      const text = Bun.escapeHTML(token);
-      if (i % 2 === 0) return text;
-      const style = token.startsWith("//") ? o.note : token.startsWith('"') ? o.string : o.token;
-      return `<span class="${cls(style)}">${text}</span>`;
-    })
-    .join("");
+export function codeBlock(code: string, wrap = false) {
+  return `<pre class="${cls(s.pre)}"><button class="${cls(s.copy)}" aria-label="Copy code">${icon("copy")}</button><code class="${cls(s.sample, wrap && s.wrap)}">${code}</code></pre>`;
 }
 
 export function paragraph(text: string) {

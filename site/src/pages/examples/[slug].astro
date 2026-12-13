@@ -2,75 +2,59 @@
 import Layout from "../../components/Layout.astro";
 import { cls, s, o, icon } from "../../ui";
 import { examples } from "../../../.generated/guide.json";
-
+import Thesis from "../../components/Thesis.astro";
 export function getStaticPaths() {
   return examples.map(({ slug }, index) => ({ params: { slug }, props: { index } }));
 }
-
 const { index } = Astro.props;
-const { slug, title, summary, year, topic, steps, command, source, output } = examples[index];
+const { slug, title, summary, year, topic, steps } = examples[index];
 const next = examples[index + 1];
+const investor = slug === "uber";
 ---
-
 <Layout title={`${title} · Unless`} section="Examples" summary={summary}>
-  <main class={cls(s.frame, o.cases)} id="main">
+  <main class={cls(s.frame,o.cases)} id="main">
     <header class={cls(o.lead)}>
       <div class={cls(o.line)}>
-        <a class={cls(o.back)} href="/examples/">
-          <Fragment set:html={icon("left")} /> Examples
-        </a>
-        <span class={cls(o.eyebrow)}>
-          {year} · {topic}
-        </span>
+        <a class={cls(o.back)} href="/examples/"><Fragment set:html={icon("left")} /> Examples</a>
+        <span class={cls(o.eyebrow)}>{investor ? "San Francisco · Investor’s notebook" : year+" · "+topic}</span>
       </div>
-      <h1 class={cls(o.title, o.caseTitle)}>{title}</h1>
+      <h1 class={cls(o.title,o.caseTitle)}>{title}</h1>
       <p class={cls(o.deck)}>{summary}</p>
-      <div class={cls(s.links)}>
-        <a class={cls(s.link)} href="#run">
-          Run the full program <Fragment set:html={icon("down")} />
-        </a>
-        <span class={cls(o.small)}>A historical reconstruction using Unless</span>
-      </div>
+      <p class={cls(o.text,o.small)}>Historical sources · Reconstructed conversation · No changes to your graph</p>
     </header>
-    {steps.map((step) => (
-      <section class={cls(o.rule, o.columns)}>
-        <div>
-          <h2 class={cls(o.subheading)}>{step.title}</h2>
-          <Fragment set:html={step.text} />
-        </div>
-        <Fragment set:html={step.code} />
-      </section>
-    ))}
-    <section id="run" class={cls(o.rule, o.columns)}>
-      <div>
-        <h2 class={cls(o.subheading)}>Run the full program</h2>
-        <p class={cls(o.text)}>
-          From the repository root, run the example with Cargo. The output here comes from the same program,
-          executed when the site builds.
-        </p>
-        <div class={cls(s.links)}>
-          <a class={cls(s.link)} href="/docs/getting-started/">
-            Set up Rust <Fragment set:html={icon("arrow")} />
-          </a>
-          <a class={cls(s.link)} href="/api/unless/struct.Engine.html">
-            Engine API <Fragment set:html={icon("external")} />
-          </a>
-        </div>
-      </div>
-      <div>
-        <div class={cls(o.eyebrow)}>Command</div>
-        <Fragment set:html={command} />
-        <div class={cls(o.eyebrow)}>Output</div>
-        <pre class={cls(o.output)}>{output}</pre>
+    <div id="notebook">
+      {steps.map((step,i)=>(
+        <section class={cls(o.rule,o.notebook)} data-entry>
+          <div>
+            {"date" in step && <div class={cls(o.dated)}>{step.date} · {i+1} / {steps.length}</div>}
+            <h2 tabindex="-1" class={cls(o.heading)}>{step.title}</h2>
+            <Fragment set:html={step.text}/>
+            {investor && <Thesis index={i}/>}
+          </div>
+          <div class={cls(o.program)}>
+            <div class={cls(o.eyebrow)}>You</div>
+            <h3 class={cls(o.prompt)}>“{step.ask}”</h3>
+            <div class={cls(o.eyebrow,o.reply)}>Your agent</div>
+            <p class={cls(o.text)}>{step.answer}</p>
+            {investor && <div class={cls(o.pager)} data-pager hidden>
+              {i>0 && <button class={cls(o.call,o.secondary)} data-back aria-label="Previous entry"><Fragment set:html={icon("left",20)} /> Back</button>}
+              <button class={cls(o.action)} data-forward>{"next" in step ? step.next : "Start again"} <Fragment set:html={icon("arrow",20)} /></button>
+            </div>}
+            <details class={cls(o.disclosure)}>
+              <summary class={cls(o.source)}>See the MCP calls ({step.calls.length})</summary>
+              <p class={cls(o.small,o.text)}>Replay in order on an empty test graph. Each block contains the parameters for one <code>tools/call</code>. Only <code>apply_edits</code> saves changes.</p>
+              {step.calls.map(code=><Fragment set:html={code}/>)}
+            </details>
+          </div>
+        </section>
+      ))}
+    </div>
+    <section class={cls(o.caseFoot)}>
+      <div class={cls(o.line)}>
+        <a href="/docs/getting-started/" class={cls(s.link)}>Connect Unless <Fragment set:html={icon("arrow")} /></a>
+        <a href={next ? "/examples/"+next.slug+"/" : "/examples/"} class={cls(o.call)}>{next?.title ?? "All examples"} <Fragment set:html={icon("arrow")} /></a>
       </div>
     </section>
-    <details class={cls(o.disclosure)} open>
-      <summary class={cls(o.source)}>crates/unless/examples/{slug}.rs</summary>
-      <Fragment set:html={source} />
-    </details>
-    <a class={cls(s.next)} href={next ? `/examples/${next.slug}/` : "/examples/"}>
-      <span class={cls(s.push)}>{next ? "Next" : "Back to"}</span>
-      {next?.title ?? "All examples"} <Fragment set:html={icon("arrow")} />
-    </a>
   </main>
+  {investor && <script is:inline src="/notebook.js"></script>}
 </Layout>

@@ -4,47 +4,39 @@ import { stylesheet } from "./stylex";
 import { buildLibrary } from "./rust";
 import { renderCards } from "./social/cards";
 
-import { cases, readCase, type Case } from "../src/data/cases";
+import { cases } from "../src/data/cases";
 import type { Chapter } from "./fragments";
 import { icon } from "../src/icons";
 const { readTrials, fieldStory } = await import("./field");
-const { codeBlock, paragraph, prose, rust, s, o } = await import("./fragments");
+const { codeBlock, paragraph, prose, s, o } = await import("./fragments");
 
 process.chdir(resolve(import.meta.dir, "../.."));
 const out = "site/.generated/public";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync("site/public", out, { recursive: true });
-const { version, runExample, testMarkdown } = await buildLibrary(out + "/api");
+const { runExample } = await buildLibrary();
 
 const chapters = [
-  ["Introduction", "why-unless"],
-  ["Introduction", "getting-started"],
-  ["Introduction", "monitoring"],
-  ["Introduction", "evaluation"],
-  ["Introduction", "designing-a-watch"],
-  ["Integration", "integration"],
-  ["Integration", "mcp"],
-  ["Integration", "field-trials"],
-  ["Integration", "discovery"],
-  ["Integration", "history"],
-  ["Integration", "release"],
+  ["Start here", "why-unless"],
+  ["Start here", "getting-started"],
+  ["Start here", "integration"],
+  ["Research", "discovery"],
+  ["Research", "claims-and-reasons"],
+  ["Research", "what-if"],
+  ["Research", "field-trials"],
+  ["Review", "monitoring"],
+  ["Review", "history"],
+  ["Review", "watches"],
+  ["Review", "evaluation"],
+  ["Reference", "mcp"],
   ["Reference", "technical-specs"],
-  ["Reference", "claims-and-reasons"],
-  ["Reference", "what-if"],
-  ["Reference", "watches"],
   ["Reference", "errors"],
-  ["Reference", "model"],
   ["Background", "origins"],
 ];
 const pages: Chapter[] = [];
 const search: { title: string; url: string; section: string; body: string }[] = [];
-const examples: Case[] = [];
 for (const item of cases) {
-  const path = `crates/unless/examples/${item.slug}.rs`;
-  const source = await Bun.file(path).text();
-  const output = runExample(path);
-  examples.push(readCase(item, source, output));
   search.push({
     title: item.title,
     url: `/examples/${item.slug}/`,
@@ -55,8 +47,9 @@ for (const item of cases) {
       item.summary,
       item.question,
       item.lesson,
-      ...item.steps.map((step) => step.text + " " + step.model),
-      source,
+      ...item.steps.map((step) =>
+        [step.title, step.text, step.ask, step.answer, ...step.calls.map((c) => c.name)].join(" "),
+      ),
     ].join(" "),
   });
 }
@@ -71,21 +64,8 @@ if (
 )
   throw Error("Incomplete graph states");
 for (const [group, slug] of chapters) {
-  const path = slug === "model" ? "DESIGN.md" : `site/content/${slug}.md`;
-  let md = await Bun.file(path).text();
+  const md = await Bun.file(`site/content/${slug}.md`).text();
   const title = md.split("\n")[0].slice(2);
-  if (md.includes("```rust")) {
-    testMarkdown(path);
-  }
-  for (const [tag, name] of md.matchAll(/\{\{example:(\w+)\}\}/g)) {
-    const file = Bun.file(`crates/unless/examples/${name}.rs`);
-    md = md.replace(tag, "```rust\n" + (await file.text()) + "```");
-  }
-  for (const [tag, name, index] of md.matchAll(/\{\{excerpt:(\w+):(\d+)\}\}/g)) {
-    const block = examples.find((item) => item.slug === name)?.blocks[Number(index)];
-    if (!block) throw Error("Missing historical excerpt " + tag);
-    md = md.replace(tag, "```rust\n" + block + "\n```");
-  }
   const html = Bun.markdown.html(md, { headings: { ids: true }, tables: true });
   pages.push({ group, slug, title, html });
   for (const block of html.split(/(?=<h2 )/)) {
@@ -114,23 +94,15 @@ const base = await Promise.all(
 );
 await Bun.write(out + "/style.css", [...base, stylesheet()].join("\n"));
 const trace = readTrials(runExample("crates/unless/examples/field_trials.rs"));
-const cern = examples.find((item) => item.slug === "cern");
-if (!cern) throw Error("Missing CERN case");
-const snippet = codeBlock(rust(cern.blocks[2].split("\nfor event")[0]), true);
-
 const guide = {
-  version,
-  snippet,
   graph,
   story: fieldStory(trace, icon("arrow"), icon("left")),
-  examples: examples.map(({ source, blocks, steps, ...item }) => ({
+  examples: cases.map(({ steps, ...item }) => ({
     ...item,
-    command: codeBlock(`cargo run --quiet --example ${item.slug}`, true),
-    source: codeBlock(rust(source.trimEnd()), true),
-    steps: steps.map((step, i) => ({
-      title: step.title,
-      text: paragraph(step.text) + paragraph(step.model),
-      code: codeBlock(rust(blocks[i]), true, true),
+    steps: steps.map(({ text, calls, ...step }) => ({
+      ...step,
+      text: paragraph(text),
+      calls: calls.map((c) => codeBlock(Bun.escapeHTML(JSON.stringify(c, null, 2)), true)),
     })),
   })),
   pages: pages.map(({ html, ...page }) => ({
@@ -139,9 +111,9 @@ const guide = {
     sections: Array.from(html.matchAll(/<h2 id="([^"]+)">(.+?)<\/h2>/g), ([, id, text]) => ({ id, text })),
   })),
 };
-await renderCards(out, pages, examples);
+await renderCards(out, pages, cases);
 await Bun.write(out + "/search.json", JSON.stringify(search));
 await Bun.write("site/.generated/styles.json", JSON.stringify({ s, o }));
 await Bun.write("site/.generated/guide.json", JSON.stringify(guide));
 
-console.log(`Verified ${examples.length} historical examples and ${pages.length} chapters`);
+console.log(`Prepared ${cases.length} historical examples and ${pages.length} chapters`);
