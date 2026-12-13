@@ -12,13 +12,15 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{collections::BTreeSet, time::Duration};
-use unless_sqlite::{Edit, Side};
+use unless_sqlite::{Edit, Graph, Side};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Draft {
+    /// Workspace to preview. Defaults to your personal graph.
+    workspace: Option<String>,
     decision: Proposition,
-    /// Proposed claims. Use existing keys and wording where available.
+    /// Conditions may be new claims or existing claims and decisions. Reuse the exact key and text.
     conditions: Vec<Proposition>,
     /// Stable key for this rule. Alternatives append the condition key.
     rule_key: String,
@@ -43,7 +45,7 @@ enum Mode {
 }
 
 impl Draft {
-    fn question(&self) -> String {
+    fn question(&self, workspace: &str) -> String {
         let lines = self
             .conditions
             .iter()
@@ -51,19 +53,26 @@ impl Draft {
             .collect::<Vec<_>>()
             .join("\n");
         format!(
-            "For “{}”, must all these conditions hold together, or is any one enough?\n{lines}\nCancel if the rule needs a different grouping. This only drafts a rule.",
+            "Drafting in {workspace}. For “{}”, must all these conditions hold together, or is any one enough?\n{lines}\nCancel if the rule needs a different grouping. This only drafts a rule.",
             self.decision.text
         )
     }
 
-    fn edits(self, mode: Mode) -> Vec<Edit> {
-        let mut edits = std::iter::once(&self.decision)
-            .chain(&self.conditions)
-            .map(|p| Edit::Claim {
-                key: p.key.clone(),
-                text: p.text.clone(),
-            })
-            .collect::<Vec<_>>();
+    fn edits(self, mode: Mode, graph: &Graph) -> Vec<Edit> {
+        let mut edits = vec![Edit::Decision {
+            key: self.decision.key.clone(),
+            text: self.decision.text,
+        }];
+        // A premise can be a colleague's decision. Never re-register it as
+        // our own claim. Conflicting wording still fails preview validation.
+        for condition in &self.conditions {
+            if graph.claim_text(&condition.key) != Some(&condition.text) {
+                edits.push(Edit::Claim {
+                    key: condition.key.clone(),
+                    text: condition.text.clone(),
+                });
+            }
+        }
         let rule = |key, premises| Edit::Reason {
             key,
             claim: self.decision.key.clone(),
@@ -95,6 +104,10 @@ pub async fn draft(
     ctx: RequestContext<RoleServer>,
     responses: Option<InputResponses>,
 ) -> Result<CallToolResponse, ErrorData> {
+    let Some(membership) = server.membership(args.workspace.as_deref()) else {
+        return Ok(super::workspaces::unavailable().into());
+    };
+    let space = &membership.space;
     let mut keys = BTreeSet::new();
     if !(1..=12).contains(&args.conditions.len())
         || args.rule_key.trim().is_empty()
@@ -122,7 +135,7 @@ pub async fn draft(
             serde_json::from_value(responses.get("conditions").ok_or_else(invalid)?.clone())
                 .map_err(|_| invalid())?
         } else {
-            let message = args.question();
+            let message = args.question(&space.name);
             let forms = ctx
                 .client_capabilities()
                 .and_then(|caps| caps.elicitation)
@@ -131,7 +144,11 @@ pub async fn draft(
                 .protocol_version()
                 .is_some_and(|v| v.as_str() >= ProtocolVersion::V_2026_07_28.as_str());
             let fallback = || {
-                CallToolResult::structured(json!({"status":"needs_clarification","question":message,"choices":["all","any"]})).into()
+                CallToolResult::structured(json!({
+                    "workspace":space.id, "status":"needs_clarification",
+                    "question":message, "choices":["all","any"]
+                }))
+                .into()
             };
             if !forms || (!modern && server.host.is_some()) {
                 return Ok(fallback());
@@ -166,17 +183,23 @@ pub async fn draft(
             answer
         };
         if !matches!(answer.action, ElicitationAction::Accept) {
-            return Ok(CallToolResult::structured(json!({"status":answer.action})).into());
+            return Ok(CallToolResult::structured(
+                json!({"workspace":space.id,"status":answer.action}),
+            )
+            .into());
         }
         serde_json::from_value(answer.content.ok_or_else(invalid)?["mode"].clone())
             .map_err(|_| invalid())?
     };
     // Never hold the graph lock across a user interaction. Validate the draft
     // against the revision visible after the user responds.
-    let edits = args.edits(mode);
+    let workspace = args.workspace.clone();
     let result = server
-        .run(move |store| {
-            let preview = store.preview(None, &edits, None)?;
+        .run(workspace.as_deref(), move |store, actor| {
+            let graph = store.snapshot()?;
+            let edits = args.edits(mode, graph);
+            let before = graph.revision();
+            let preview = store.preview_as(actor, Some(before), &edits, None)?;
             Ok(json!({
                 "status": "draft", "mode": mode, "expected_revision": preview.before,
                 "edits": edits, "preview": preview

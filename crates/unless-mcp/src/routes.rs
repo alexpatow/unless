@@ -1,11 +1,11 @@
 //! Laravel route groups keep browser sessions separate from bearer requests.
 use crate::{
-    auth::{Owner, RequireOwner},
-    citations,
+    access::Member,
+    auth::{Accounts, RequireMember},
     tools::Server,
 };
 use axum::{
-    Json,
+    Extension, Json,
     extract::{Path, Request},
     http::StatusCode,
     response::{Html, IntoResponse, Response},
@@ -13,12 +13,17 @@ use axum::{
 use laravel::view::{data, view};
 use laravel::{container::Inject, routing::Router, session::Session};
 use rmcp::transport::streamable_http_server::{
-    StreamableHttpService, session::never::NeverSessionManager,
+    StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
 };
 use serde_json::Value;
 use tower::ServiceExt;
 
-pub type Transport = StreamableHttpService<Server, NeverSessionManager>;
+use std::sync::Arc;
+
+pub struct Endpoint {
+    pub host: String,
+    pub transport: StreamableHttpServerConfig,
+}
 
 /// The OAuth library supplies Tower services for protocol endpoints.
 pub struct OAuth {
@@ -33,7 +38,7 @@ pub fn web(route: &mut Router, callback_path: &str) {
     route.post("/oauth/authorize", authorize);
 }
 
-pub fn api(route: &mut Router, guard: RequireOwner) {
+pub fn api(route: &mut Router, guard: RequireMember) {
     route.get("/", about);
     route.get("/icon.png", icon);
     route.get("/healthz", health);
@@ -50,13 +55,13 @@ pub fn api(route: &mut Router, guard: RequireOwner) {
     });
 }
 
-async fn about(server: Inject<Server>) -> Response {
+async fn about(endpoint: Inject<Endpoint>) -> Response {
     let page = view(
         "unless::about",
         data! {
             description => env!("CARGO_PKG_DESCRIPTION"),
             homepage => env!("CARGO_PKG_HOMEPAGE"),
-            host => server.host.as_deref(),
+            host => endpoint.host,
         },
     );
     match page.render() {
@@ -80,12 +85,12 @@ async fn health() -> &'static str {
     "ok"
 }
 
-async fn redirect(owner: Inject<Owner>) -> laravel::Result<laravel::http::Redirect> {
-    laravel::auth::social::redirect(&owner.provider)
+async fn redirect(accounts: Inject<Accounts>) -> laravel::Result<laravel::http::Redirect> {
+    laravel::auth::social::redirect(&accounts.provider)
 }
 
-async fn callback(owner: Inject<Owner>, session: Session) -> laravel::Result<Response> {
-    owner.callback(session).await
+async fn callback(accounts: Inject<Accounts>, session: Session) -> laravel::Result<Response> {
+    accounts.callback(session).await
 }
 
 async fn authorize(oauth: Inject<OAuth>, session: Session, mut req: Request) -> Response {
@@ -97,18 +102,28 @@ async fn oauth(endpoints: Inject<OAuth>, req: Request) -> Response {
     endpoints.protocol.clone().oneshot(req).await.unwrap()
 }
 
-async fn mcp(transport: Inject<Transport>, req: Request) -> Response {
-    transport.handle(req).await.into_response()
+async fn mcp(
+    endpoint: Inject<Endpoint>,
+    Extension(member): Extension<Arc<Member>>,
+    req: Request,
+) -> Response {
+    // Stateless HTTP binds the verified principal to this request only.
+    let server = Server::new(member, Some(endpoint.host.clone()));
+    let service = StreamableHttpService::new(
+        move || Ok(server.clone()),
+        Arc::new(NeverSessionManager::default()),
+        endpoint.transport.clone(),
+    );
+    service.handle(req).await.into_response()
 }
 
 async fn document(
-    server: Inject<Server>,
+    endpoint: Inject<Endpoint>,
+    Extension(member): Extension<Arc<Member>>,
     Path(id): Path<String>,
 ) -> std::result::Result<Json<Value>, StatusCode> {
-    let host = server.host.clone();
-    let result = server
-        .run(move |store| citations::fetch(store, host.as_deref(), &id))
-        .await;
+    let server = Server::new(member, Some(endpoint.host.clone()));
+    let result = server.cited(id).await;
     if result.is_error == Some(true) {
         return Err(StatusCode::NOT_FOUND);
     }

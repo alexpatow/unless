@@ -1,6 +1,6 @@
 import { uber } from "./uber";
-import { preview, claim, reason, observe, rule, read, call, save } from "./calls";
-const flight = rule(
+import { preview, claim, reason, observe, rule, decide, read, call, save } from "./calls";
+const flight = decide(
   "orbit.test",
   "Propose a distributed computing flight test",
   "Both precedents are needed",
@@ -69,7 +69,7 @@ export const cases = [
               "Assume launch prices fall below $200/kg by the mid-2030s",
               "https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/",
             ),
-            ...rule("orbit.cost", "Investigate the low-cost case", "Technical case plus launch price", [
+            ...decide("orbit.cost", "Investigate the low-cost case", "Technical case plus launch price", [
               "orbit.test",
               "orbit.cheap",
             ]),
@@ -111,7 +111,7 @@ export const cases = [
           save(
             claim("mars.plan", "A plan for the next mission"),
             claim("mars.move", "Reach the new airfield"),
-            ...rule("mars.scout", "Begin the new mission", "Plan and relocation", ["mars.plan", "mars.move"]),
+            ...decide("mars.scout", "Begin the new mission", "Plan and relocation", ["mars.plan", "mars.move"]),
           ),
           read("mars.scout"),
         ],

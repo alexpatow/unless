@@ -1,5 +1,5 @@
 use super::{Graph, Reason, Result, Snapshot};
-use crate::{Claim, Side};
+use crate::{Claim, Error, Provenance, Side};
 use serde::Serialize;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -23,7 +23,86 @@ pub struct Review {
     pub truncated: bool,
 }
 
+#[derive(Debug, Serialize)]
+pub struct Decision {
+    #[serde(flatten)]
+    pub claim: Claim,
+    /// The first event in the requested interval, even if a later change
+    /// restored the decision. Use changes_since for the full path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_change: Option<Trigger>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Trigger {
+    pub revision: usize,
+    pub cause: &'static str,
+    pub reason: String,
+    pub example_path: Vec<String>,
+    pub from: String,
+    pub to: String,
+    #[serde(flatten)]
+    pub origin: Provenance,
+}
+
 impl Graph {
+    /// Page by decision key at a fixed revision. Include both new decisions and
+    /// existing ones with changes to their active explanations since the cursor.
+    pub fn decisions(
+        &self,
+        owner: Option<&str>,
+        since: Option<usize>,
+        through: usize,
+        after: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<Decision>> {
+        if through > self.revision() {
+            return Err(Error::Revision(through));
+        }
+        if since.is_some_and(|s| s > through) {
+            return Err(Error::Invalid("since must not exceed through".into()));
+        }
+        let mut decisions = Vec::new();
+        for (key, id) in &self.claims {
+            if decisions.len() == limit {
+                break;
+            }
+            if after.is_some_and(|k| key.as_str() <= k) || self.created[id] > through {
+                continue;
+            }
+            let Some(actor) = self.decision_owner(*id) else {
+                continue;
+            };
+            if owner.is_some_and(|o| o != actor.id) {
+                continue;
+            }
+            let first_change = if let Some(cursor) = since.filter(|s| *s >= self.created[id]) {
+                let Some(change) = self.changes_since(key, cursor, 1)?.pop() else {
+                    continue;
+                };
+                if change.after.revision > through {
+                    continue;
+                }
+                Some(Trigger {
+                    revision: change.after.revision,
+                    cause: change.edit.operation(),
+                    reason: change.reason,
+                    example_path: change.path,
+                    origin: change.origin,
+                    from: change.before.claim.standing,
+                    to: change.after.claim.standing,
+                })
+            } else {
+                None
+            };
+            decisions.push(Decision {
+                claim: self.explain(key, Some(through))?.claim,
+                first_change,
+            });
+        }
+        Ok(decisions)
+    }
+
     /// Walk failed arguments at one revision. A shared blocker appears once;
     /// the edges and path prefixes preserve the different routes to it.
     pub fn review(&self, key: &str, revision: Option<usize>, audit: bool) -> Result<Review> {

@@ -18,6 +18,7 @@ const { runExample } = await buildLibrary();
 const chapters = [
   ["Start here", "why-unless"],
   ["Start here", "getting-started"],
+  ["Start here", "workspaces"],
   ["Start here", "integration"],
   ["Research", "discovery"],
   ["Research", "claims-and-reasons"],

@@ -4,7 +4,7 @@ Unless gives your assistant a shared record of claims, sources and decisions. Co
 
 ## Choose a connection
 
-**ChatGPT or Claude** · If you already host Unless, add the HTTPS address ending in `/mcp` as a remote OAuth connector in your client. Sign in with the owner account and approve the connection. For a new instance, follow the [hosting guide](/docs/integration/).
+**ChatGPT or Claude** · Add the HTTPS address ending in `/mcp` as a remote OAuth connector in your client. Sign in with a member account and approve the connection. For a new instance, follow the [hosting guide](/docs/integration/).
 
 **Desktop clients with local tools** · With Docker running, build the image from the [public repository](https://github.com/alexpatow/unless). A local connection needs no provider account or model key on the server.
 
@@ -27,7 +27,7 @@ Add the following entry to your client’s MCP configuration. Keep existing serv
 }
 ```
 
-Reload the client. Ask it to run `list_claims` on Unless. A new graph returns an empty list and revision zero.
+Reload the client. Ask it to run `list_workspaces` on Unless. Your personal workspace is the default. A fresh one starts at revision zero. If you’re [working with a team](/docs/workspaces/), name the workspace where you want the assistant to save your findings.
 
 ## Save a finding
 

@@ -1,6 +1,6 @@
 # Recover an earlier decision
 
-A revision identifies a position in one graph’s edit history. Keep that number with a research note so you can ask for the same explanation after the evidence changes.
+A revision identifies a position in one workspace’s edit history. Keep the workspace ID and revision together in your research note so you can ask for the same explanation after the evidence changes.
 
 ## What did we know then?
 
@@ -16,4 +16,4 @@ Use `impact` with the starting and ending revisions for a net comparison. Use `c
 
 ## Can I cite this?
 
-Over HTTP, `search` returns a URL and an ID for a particular claim and revision. Give the ID to `fetch`. Use the claim key in the result metadata for `explain`. Citation links require authorized access. Keep the original paper or filing alongside any reference to the saved reasoning.
+`search` returns a URL and an ID for a particular workspace, claim and revision. Give the ID to `fetch`. Pass the workspace, claim and revision in the result metadata to `explain`. A citation only works for someone with access to that workspace. Keep the original paper or filing alongside any reference to the saved reasoning.

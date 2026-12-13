@@ -3,13 +3,25 @@ mod impact;
 mod review;
 pub use discovery::{Hit, Match};
 pub use impact::Difference;
-pub use review::{Blocker, Review};
+pub use review::{Blocker, Decision, Review, Trigger};
 
-use crate::{Edit, Error, Result, Side};
+use crate::{Actor, Edit, Error, Provenance, Result, Side};
 use rusqlite::Connection;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use unless::{ClaimId, Engine, Explanation, Ground, ReasonId, Revision};
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ClaimKind {
+    Claim,
+    Decision,
+}
+
+pub(crate) struct Entry {
+    pub edit: Edit,
+    pub origin: Provenance,
+}
 
 #[derive(Debug, Serialize)]
 pub struct Claim {
@@ -17,6 +29,9 @@ pub struct Claim {
     pub text: String,
     pub standing: String,
     pub created_revision: usize,
+    pub kind: ClaimKind,
+    #[serde(flatten)]
+    pub origin: Provenance,
 }
 
 #[derive(Debug, Serialize)]
@@ -26,6 +41,9 @@ pub struct Evidence {
     pub source: String,
     pub side: Side,
     pub premises: Vec<String>,
+    pub created_revision: usize,
+    #[serde(flatten)]
+    pub origin: Provenance,
 }
 
 fn is_definition(edit: &Edit) -> bool {
@@ -41,6 +59,8 @@ pub struct Reason {
     pub blocked_by: Vec<String>,
     #[serde(skip_serializing_if = "is_definition")]
     pub last_edit: Edit,
+    pub last_edit_revision: usize,
+    pub last_edit_origin: Provenance,
 }
 
 #[derive(Debug, Serialize)]
@@ -55,6 +75,7 @@ pub struct Snapshot {
 #[derive(Debug, Serialize)]
 pub struct Change {
     pub edit: Edit,
+    pub origin: Provenance,
     pub reason: String,
     pub path: Vec<String>,
     pub standing_changed: bool,
@@ -72,7 +93,7 @@ pub struct Graph {
     reason_keys: HashMap<ReasonId, String>,
     history: HashMap<ReasonId, Vec<usize>>,
     created: HashMap<ClaimId, usize>,
-    edits: Vec<Edit>,
+    edits: Vec<Entry>,
     revisions: Vec<Revision>,
     numbers: HashMap<Revision, usize>,
 }
@@ -89,15 +110,29 @@ impl Graph {
         self.edits.len()
     }
 
-    pub(crate) fn refresh(&mut self, db: &Connection) -> Result<()> {
+    /// The wording of an existing proposition, including a member's decision.
+    pub fn claim_text(&self, key: &str) -> Option<&str> {
+        let id = self.claims.get(key)?;
+        Some(self.engine.claim_text(*id).expect("registered claim"))
+    }
+
+    pub(crate) fn refresh(&mut self, db: &Connection, workspace: &str) -> Result<()> {
         let mut stmt = db.prepare_cached(
-            "SELECT revision,body FROM edits WHERE revision > ?1 ORDER BY revision",
+            "SELECT revision,body,author,author_name,recorded_at FROM edits
+             WHERE workspace=?1 AND revision > ?2 ORDER BY revision",
         )?;
-        let mut rows = stmt.query([self.revision()])?;
+        let mut rows = stmt.query(rusqlite::params![workspace, self.revision()])?;
         while let Some(row) = rows.next()? {
             let n: usize = row.get(0)?;
             let edit: Edit = serde_json::from_str(&row.get::<_, String>(1)?)?;
-            if n != self.revision() + 1 || !self.apply(&edit)? {
+            let origin = Provenance {
+                author: Actor {
+                    id: row.get(2)?,
+                    name: row.get(3)?,
+                },
+                recorded_at: Some(row.get(4)?),
+            };
+            if n != self.revision() + 1 || !self.apply(&edit, &origin)? {
                 return Err(Error::InvalidLog(format!(
                     "unexpected edit at revision {n}"
                 )));
@@ -139,18 +174,45 @@ impl Graph {
         self.revisions.get(n - 1).copied().ok_or(Error::Revision(n))
     }
 
-    pub(crate) fn apply(&mut self, edit: &Edit) -> Result<bool> {
+    fn definition(&self, id: ClaimId) -> &Entry {
+        &self.edits[self.created[&id] - 1]
+    }
+
+    fn decision_owner(&self, id: ClaimId) -> Option<&Actor> {
+        let entry = self.definition(id);
+        matches!(entry.edit, Edit::Decision { .. }).then_some(&entry.origin.author)
+    }
+
+    fn owned_reason(&self, key: &str, actor: &Actor) -> Result<ReasonId> {
+        let id = self.reason(key)?;
+        let author = &self.edits[self.history[&id][0]].origin.author;
+        if author.id != actor.id {
+            return Err(Error::NotAuthor(key.into()));
+        }
+        Ok(id)
+    }
+
+    pub(crate) fn apply(&mut self, edit: &Edit, origin: &Provenance) -> Result<bool> {
         let previous = self.engine.revision();
         let reason = match edit {
-            Edit::Claim { key, text } => {
+            Edit::Claim { key, text } | Edit::Decision { key, text } => {
                 required("claim key", key)?;
                 required("claim text", text)?;
                 if let Some(id) = self.claims.get(key) {
-                    if self.engine.claim_text(*id)? == text {
+                    if self.engine.claim_text(*id)? == text
+                        && self.decision_owner(*id).is_some()
+                            == matches!(edit, Edit::Decision { .. })
+                    {
+                        if self
+                            .decision_owner(*id)
+                            .is_some_and(|owner| owner.id != origin.author.id)
+                        {
+                            return Err(Error::NotAuthor(key.clone()));
+                        }
                         return Ok(false);
                     }
                     return Err(Error::Definition(format!(
-                        "claim key {key} has different text"
+                        "claim key {key} has different text or kind"
                     )));
                 }
                 let id = self.engine.claim(text);
@@ -169,6 +231,12 @@ impl Graph {
                 required("reason key", key)?;
                 required("source", source)?;
                 let target = self.claim(claim)?;
+                if self
+                    .decision_owner(target)
+                    .is_some_and(|owner| owner.id != origin.author.id)
+                {
+                    return Err(Error::NotAuthor(claim.clone()));
+                }
                 let ids = premises
                     .iter()
                     .map(|k| self.claim(k))
@@ -198,12 +266,12 @@ impl Graph {
                 Some(id)
             }
             Edit::Withdraw { reason } => {
-                let id = self.reason(reason)?;
+                let id = self.owned_reason(reason, &origin.author)?;
                 self.engine.withdraw(id)?;
                 Some(id)
             }
             Edit::Restore { reason } => {
-                let id = self.reason(reason)?;
+                let id = self.owned_reason(reason, &origin.author)?;
                 self.engine.restore(id)?;
                 Some(id)
             }
@@ -214,7 +282,7 @@ impl Graph {
             } => {
                 required("objection source", source)?;
                 required("rationale", rationale)?;
-                let id = self.reason(reason)?;
+                let id = self.owned_reason(reason, &origin.author)?;
                 self.engine.undercut(id, source, rationale)?;
                 Some(id)
             }
@@ -227,14 +295,20 @@ impl Graph {
             let index = self.revision();
             self.history.entry(id).or_default().push(index);
         }
-        self.edits.push(edit.clone());
+        self.edits.push(Entry {
+            edit: edit.clone(),
+            origin: origin.clone(),
+        });
         self.revisions.push(revision);
         self.numbers.insert(revision, self.revision());
         Ok(true)
     }
 
     fn evidence(&self, g: &Ground) -> Evidence {
+        let index = self.history[&g.id][0];
         Evidence {
+            created_revision: index + 1,
+            origin: self.edits[index].origin.clone(),
             key: self.reason_keys[&g.id].clone(),
             claim: self.claim_keys[&g.id.claim()].clone(),
             source: g.source.clone(),
@@ -255,6 +329,12 @@ impl Graph {
             key: self.claim_keys[&e.claim].clone(),
             text: self.engine.claim_text(e.claim)?.to_owned(),
             created_revision: self.created[&e.claim],
+            kind: if self.decision_owner(e.claim).is_some() {
+                ClaimKind::Decision
+            } else {
+                ClaimKind::Claim
+            },
+            origin: self.definition(e.claim).origin.clone(),
             standing: format!("{:?}", e.standing),
         })
     }
@@ -270,9 +350,15 @@ impl Graph {
 
     /// Resolve a search result at the exact revision the caller saw.
     pub fn citation(&self, created: usize, revision: usize) -> Result<Snapshot> {
-        match created.checked_sub(1).and_then(|i| self.edits.get(i)) {
-            Some(Edit::Claim { key, .. }) => self.explain(key, Some(revision)),
-            _ => Err(Error::Invalid("unknown citation".into())),
+        match created
+            .checked_sub(1)
+            .and_then(|i| self.edits.get(i))
+            .map(|entry| &entry.edit)
+        {
+            Some(Edit::Claim { key, .. } | Edit::Decision { key, .. }) => {
+                self.explain(key, Some(revision))
+            }
+            _ => Err(Error::UnknownCitation),
         }
     }
 
@@ -298,7 +384,8 @@ impl Graph {
             if end == 0 {
                 continue;
             }
-            let last_edit = self.edits[history[end - 1]].clone();
+            let last = history[end - 1];
+            let last_edit = self.edits[last].edit.clone();
             let mut blocked_by = Vec::new();
             for premise in &reason.premises {
                 if self.engine.explain_at(*premise, position)?.standing
@@ -312,6 +399,8 @@ impl Graph {
                 enabled: matches!(last_edit, Edit::Reason { .. } | Edit::Restore { .. }),
                 blocked_by,
                 last_edit,
+                last_edit_revision: last + 1,
+                last_edit_origin: self.edits[last].origin.clone(),
             });
         }
         results.sort_by(|a, b| a.evidence.key.cmp(&b.evidence.key));
@@ -359,7 +448,8 @@ impl Graph {
             };
             let revision = self.numbers[&change.after.revision];
             changes.push(Change {
-                edit: self.edits[revision - 1].clone(),
+                edit: self.edits[revision - 1].edit.clone(),
+                origin: self.edits[revision - 1].origin.clone(),
                 reason: self.reason_keys[&change.reason].clone(),
                 path: change
                     .path

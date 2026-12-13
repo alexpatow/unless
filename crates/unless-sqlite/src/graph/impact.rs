@@ -1,5 +1,5 @@
-use super::{Edit, Error, Graph, Result, Snapshot};
-use crate::{Receipt, Transition};
+use super::{Edit, Entry, Error, Graph, Result, Snapshot};
+use crate::{DecisionImpact, Provenance, Receipt, Transition};
 use serde::Serialize;
 use std::collections::BTreeSet;
 
@@ -32,12 +32,13 @@ impl Snapshot {
 }
 
 impl Graph {
-    pub(crate) fn edits_since(&self, start: usize) -> &[Edit] {
+    pub(crate) fn edits_since(&self, start: usize) -> &[Entry] {
         &self.edits[start..]
     }
 
     pub(crate) fn batch(
         &mut self,
+        origin: &Provenance,
         expected: Option<usize>,
         edits: &[Edit],
         after: Option<&str>,
@@ -56,7 +57,7 @@ impl Graph {
         }
         let mut revisions = Vec::with_capacity(edits.len());
         for (index, edit) in edits.iter().enumerate() {
-            if let Err(error) = self.apply(edit) {
+            if let Err(error) = self.apply(edit, origin) {
                 let source = match error {
                     Error::Engine(unless::Error::Cycle {
                         conclusion,
@@ -89,9 +90,12 @@ impl Graph {
             return Err(Error::Invalid("before must not exceed revision".into()));
         }
         let mut roots = BTreeSet::new();
-        for edit in &self.edits[before..revision] {
+        for entry in &self.edits[before..revision] {
+            let edit = &entry.edit;
             let claim = match edit {
-                Edit::Claim { key, .. } | Edit::Reason { claim: key, .. } => self.claim(key)?,
+                Edit::Claim { key, .. }
+                | Edit::Decision { key, .. }
+                | Edit::Reason { claim: key, .. } => self.claim(key)?,
                 _ => self.reason(edit.key())?.claim(),
             };
             roots.insert(&self.claim_keys[&claim]);
@@ -106,6 +110,7 @@ impl Graph {
         }
         let mut changed = Vec::new();
         let mut grounds_only = Vec::new();
+        let mut affected_decisions = Vec::new();
         let mut last = None;
         let mut has_more = false;
         for key in candidates {
@@ -134,6 +139,14 @@ impl Graph {
                 break;
             }
             last = Some(key.clone());
+            if let Some(owner) = self.decision_owner(claim) {
+                affected_decisions.push(DecisionImpact {
+                    claim: key.clone(),
+                    owner: owner.clone(),
+                    from: previous.as_ref().map(|old| old.claim.standing.clone()),
+                    to: current.claim.standing.clone(),
+                });
+            }
             if standing {
                 changed.push(Transition {
                     claim: key.clone(),
@@ -150,6 +163,7 @@ impl Graph {
             revisions: Vec::new(),
             changed,
             grounds_only,
+            affected_decisions,
             has_more,
             next_after: last.filter(|_| has_more),
         })
@@ -160,7 +174,7 @@ impl Graph {
         for key in keys {
             let id = self.reason(key)?;
             if matches!(
-                self.edits[*self.history[&id].last().expect("registered reason")],
+                self.edits[*self.history[&id].last().expect("registered reason")].edit,
                 Edit::Undercut { .. } | Edit::Withdraw { .. }
             ) {
                 inactive.insert(key.clone());

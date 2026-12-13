@@ -4,9 +4,17 @@ If a batch fails, none of its edits are saved. Start with the error code. For a 
 
 ## The graph changed
 
+`revision_required` means you tried to write to a shared workspace without `expected_revision`. Use the `before` value from `preview_edits` in that workspace.
+
 `revision_conflict` means the saved revision has advanced. Compare your starting revision to the current one with `impact`, review the intervening changes and preview again.
 
 If a response went missing, first retry the original request unchanged with its original `request_id`. Reusing an ID with different edits or a different expected revision returns `request_id_conflict`.
+
+## Check access
+
+- `unknown_workspace` or `unknown_citation` — check `list_workspaces` and search again with the signed-in account. A citation never grants membership.
+- `read_only` — you can review this workspace and run what-if questions. An editor needs to save changes.
+- `not_author` — only the contributor can change a reason or add reasons directly to their decision. Record your own position under another key, or add independent evidence to the shared claim.
 
 ## A reference is missing
 

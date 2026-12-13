@@ -29,7 +29,15 @@ run = "cargo machete"
 
 [tasks.test]
 description = "Run workspace tests, doctests and MCP example replays"
-run = ["cargo test --locked --workspace", "bun site/scripts/check-cases.ts"]
+run = ["cargo test --locked --workspace", "bun site/scripts/check-cases.ts", { task = "playground-test" }]
+
+[tasks.playground-test]
+description = "Verify collaboration across three isolated MCP clients"
+run = "bun scripts/playground/check.ts"
+
+[tasks.playground]
+description = "Try three identities on one disposable SQLite database"
+run = "bun scripts/playground/server.ts"
 
 [tasks.demo]
 description = "Revisit archived decisions after a price or trial change"
@@ -73,6 +81,6 @@ description = "Build the Unless MCP image"
 run = "docker build -t unless-mcp:local ."
 
 [tasks.docker-test]
-description = "Check MCP across two containers sharing a temporary volume"
+description = "Check persistence and member isolation across containers on a temporary volume"
 depends = ["docker-build"]
 run = "cargo test --locked -p unless-mcp --test stdio docker_survives_restart -- --ignored"

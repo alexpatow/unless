@@ -1,23 +1,19 @@
 //! The hosted application. Stdio does not boot a web stack.
 use crate::{
     Setup,
-    auth::{self, Owner, RequireOwner},
-    routes::{self, OAuth, Transport},
-    tools::Server,
+    access::Directory,
+    auth::{self, Accounts, RequireMember},
+    routes::{self, Endpoint, OAuth},
 };
 use laravel::{Application, crypt::Encrypter};
 use oauth_provider::ResourceVerifier;
-use rmcp::transport::streamable_http_server::{
-    StreamableHttpServerConfig, session::never::NeverSessionManager,
-};
+use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use sqlx::sqlite::SqliteConnectOptions;
 use std::{env, path::Path, sync::Arc};
-use unless_sqlite::Store;
 
 async fn application(
-    store: Store,
     host: String,
-    owner: Owner,
+    accounts: Accounts,
     options: SqliteConnectOptions,
 ) -> Setup<Application> {
     let domain = host.parse::<axum::http::uri::Authority>()?;
@@ -29,25 +25,21 @@ async fn application(
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .with_max_request_body_bytes(1024 * 1024);
-    let server = Server::new(store, Some(host.clone()));
-    let handler = server.clone();
-    let service = Transport::new(
-        move || Ok(handler.clone()),
-        Arc::new(NeverSessionManager::default()),
+    let endpoint = Endpoint {
+        host: host.clone(),
         transport,
-    );
-
+    };
     let issuer = format!("https://{host}");
     let provider = auth::grants(&issuer, options).await?;
-    let guard = RequireOwner {
+    let guard = RequireMember {
         verifier: ResourceVerifier::new(provider.clone(), &format!("{issuer}/mcp")),
-        owner: owner.clone(),
+        directory: accounts.directory.clone(),
     };
     let endpoints = OAuth {
         protocol: oauth_provider_axum::endpoints(provider.clone()),
-        consent: oauth_provider_axum::authorize(provider, Arc::new(owner.clone())),
+        consent: oauth_provider_axum::authorize(provider, Arc::new(accounts.clone())),
     };
-    let callback = owner.path();
+    let callback = accounts.path();
     let web = Application::configure()
         .with_env(
             "GITHUB_REDIRECT_URI",
@@ -78,9 +70,8 @@ async fn application(
             views.namespace("unless", laravel::embed!("resources/views"));
         })
         .with_services(move |services| {
-            services.instance(owner);
-            services.instance(server);
-            services.instance(service);
+            services.instance(accounts);
+            services.instance(endpoint);
             services.instance(endpoints);
         })
         .with_routing(move |routing, _| {
@@ -90,14 +81,14 @@ async fn application(
         .create())
 }
 
-pub async fn serve(store: Store, db: &Path) -> Setup<()> {
+pub async fn serve(db: &Path) -> Setup<()> {
     let host = env::var("UNLESS_HOST")
         .or_else(|_| env::var("RENDER_EXTERNAL_HOSTNAME"))
         .map_err(|_| "Set UNLESS_HOST outside Render")?;
-    let owner = auth::Owner::parse(env::var("UNLESS_OWNER").map_err(|_| "Set UNLESS_OWNER")?)?;
+    let accounts = Accounts::new(Directory::load(db)?);
 
     let options = SqliteConnectOptions::new().filename(db.with_extension("oauth.sqlite3"));
-    let app = application(store, host, owner, options).await?;
+    let app = application(host, accounts, options).await?;
     let port: u16 = env::var("PORT").unwrap_or_else(|_| "8080".into()).parse()?;
     app.serve(("0.0.0.0", port)).await?;
     Ok(())
