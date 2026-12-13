@@ -53,7 +53,7 @@ run = [
 
 [tasks.ci]
 description = "Run the full CI suite"
-run = [{ task = "check" }, { task = "test" }, { task = "examples" }, { task = "site-build" }]
+run = [{ task = "check" }, "bun test scripts/review.test.ts", { task = "test" }, { task = "examples" }, { task = "site-build" }]
 
 [tasks.site-build]
 description = "Build the documentation and social cards"
