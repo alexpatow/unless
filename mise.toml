@@ -1,0 +1,76 @@
+[tools]
+rust = { version = "1.98.1", components = "rustfmt,clippy" }
+"cargo:cargo-machete" = "0.10.1"
+bun = "1.4.4"
+
+[tasks.check]
+description = "Check formatting, lints, file sizes and dependencies"
+depends = ["fmt-check", "lint", "sizes", "unused"]
+
+[tasks.fmt]
+description = "Format Rust sources"
+run = "cargo fmt --all"
+
+[tasks.fmt-check]
+description = "Check Rust formatting"
+run = "cargo fmt --all -- --check"
+
+[tasks.lint]
+description = "Run Clippy with warnings as errors"
+run = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
+
+[tasks.sizes]
+description = "Check the source file line budget"
+run = "bash scripts/check-file-size.sh"
+
+[tasks.unused]
+description = "Find unused dependencies"
+run = "cargo machete"
+
+[tasks.test]
+description = "Run workspace tests and doctests"
+run = "cargo test --locked --workspace"
+
+[tasks.demo]
+description = "Revisit archived decisions after a price or trial change"
+run = "cargo run --quiet --locked --example revisit --"
+
+[tasks.examples]
+description = "Run the examples"
+run = [
+    "cargo run --locked --example ingenuity",
+    "cargo run --locked --example cern",
+    "cargo run --locked --example netflix",
+    "cargo run --locked --example bicep2",
+    { task = "demo" },
+    "cargo run --locked --example revisit -- trial",
+    "cargo run --locked --example first_change",
+    "cargo run --locked --example preview",
+    "cargo run --locked --example release",
+]
+
+[tasks.ci]
+description = "Run the full CI suite"
+run = [{ task = "check" }, { task = "test" }, { task = "examples" }, { task = "site-build" }]
+
+[tasks.site-build]
+description = "Build the documentation and test the Rust snippets"
+run = ["bun install --cwd site --frozen-lockfile --ignore-scripts", "bun site/build.ts"]
+
+[tasks.site]
+description = "Serve the documentation on localhost"
+depends = ["site-build"]
+run = "bun site/serve.ts"
+
+[tasks.mcp]
+description = "Serve the local SQLite graph over stdio"
+run = "cargo run --locked --quiet -p unless-mcp"
+
+[tasks.docker-build]
+description = "Build the Unless MCP image"
+run = "docker build -t unless-mcp:local ."
+
+[tasks.docker-test]
+description = "Check MCP across two containers sharing a temporary volume"
+depends = ["docker-build"]
+run = "cargo test --locked -p unless-mcp --test stdio docker_survives_restart -- --ignored"

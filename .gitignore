@@ -1,0 +1,13 @@
+/target/
+/site/dist/
+/site/node_modules/
+.env
+.DS_Store
+.idea/
+
+/output/pdf/
+
+*.sqlite3
+*.sqlite3-*
+
+/render.yaml

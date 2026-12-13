@@ -1,0 +1,24 @@
+[package]
+name = "unless-sqlite"
+description = "Persist and replay Unless graphs with stable application keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+schema = ["dep:schemars"]
+
+[dependencies]
+unless.workspace = true
+rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true

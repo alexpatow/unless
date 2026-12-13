@@ -1,0 +1,12 @@
+{
+  "name": "unless-guide",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@babel/core": "7.29.13",
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@stylexjs/babel-plugin": "0.19.2",
+    "@stylexjs/stylex": "0.19.2"
+  }
+}
