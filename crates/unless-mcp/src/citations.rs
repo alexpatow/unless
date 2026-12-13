@@ -24,9 +24,14 @@ pub fn search(store: &mut Store, host: Option<&str>, query: &str) -> Result<Valu
     let results = graph
         .search(query, 20)?
         .into_iter()
-        .map(|(created, title)| {
-            let id = format!("{created}-{}", graph.revision());
-            citation(host, &id, &title)
+        .map(|hit| {
+            let id = format!("{}-{}", hit.claim.created_revision, graph.revision());
+            let mut item = citation(host, &id, &hit.claim.text)?;
+            item["metadata"] = json!({
+                "claim": hit.claim.key, "revision": graph.revision(),
+                "standing": hit.claim.standing, "matches": hit.matches
+            });
+            Ok(item)
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(json!({"results":results}))
@@ -37,8 +42,12 @@ pub fn fetch(store: &mut Store, host: Option<&str>, id: &str) -> Result<Value> {
         .split_once('-')
         .and_then(|(c, r)| Some((c.parse().ok()?, r.parse().ok()?)))
         .ok_or_else(|| Error::Invalid("expected a search result id".into()))?;
-    let snapshot = store.snapshot()?.citation(created, revision)?;
+    let graph = store.snapshot()?;
+    let snapshot = graph.citation(created, revision)?;
+    let review = graph.review(&snapshot.claim.key, Some(revision), false)?;
     let mut result = citation(host, id, &snapshot.claim.text)?;
-    result["text"] = Value::String(serde_json::to_string_pretty(&snapshot)?);
+    result["metadata"] =
+        json!({"claim":snapshot.claim.key,"revision":revision,"standing":snapshot.claim.standing});
+    result["text"] = Value::String(serde_json::to_string(&review)?);
     Ok(result)
 }

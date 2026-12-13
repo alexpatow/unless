@@ -125,7 +125,7 @@ async fn tools_have_titles_and_identify_the_only_write() {
     let list = json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}});
     let result = value(call(&app, &token, list).await).await;
     let tools = result["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 9);
+    assert_eq!(tools.len(), 12);
     for tool in tools {
         assert!(tool["title"].as_str().is_some_and(|s| !s.is_empty()));
         assert_eq!(
@@ -325,6 +325,8 @@ async fn citations_preserve_the_explanation_at_search_time() {
     let search = tool(&app, &token, "search", json!({"query":"atlas particle"})).await;
     let hit = &search["results"][0];
     assert_eq!(hit["url"], "https://unless.example.org/claims/1-2");
+    assert_eq!(hit["metadata"]["claim"], "particle");
+    assert_eq!(hit["metadata"]["matches"][0]["field"], "direct");
     tool(
         &app,
         &token,
@@ -361,5 +363,105 @@ async fn social_login_uses_the_canonical_callback_for_each_provider() {
             format!("https://{HOST}/auth/{provider}/callback")
         );
         assert!(!params["state"].is_empty());
+    }
+}
+
+#[tokio::test]
+async fn condition_forms_and_chat_fallback_are_read_only() {
+    let app = setup(OWNER).await;
+    let token = authorize(&app).await.unwrap();
+    let mut args = json!({
+        "decision":{"key":"trip","text":"Book the expedition"},
+        "conditions":[{"key":"buoy","text":"Buoy ready"},{"key":"forest","text":"Forest ready"}],
+        "rule_key":"go","rationale":"Field plan"
+    });
+    let fallback = tool(&app, &token, "draft_conditions", args.clone()).await;
+    assert_eq!(fallback["status"], "needs_clarification");
+    let mut msg = request("draft_conditions", args.clone());
+    msg["params"]["_meta"] = json!({
+        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+        "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+        "io.modelcontextprotocol/clientCapabilities":{"elicitation":{"form":{}}}
+    });
+    for action in ["ask", "accept", "decline", "cancel"] {
+        if action != "ask" {
+            let mut answer = json!({"action":action});
+            if action == "accept" {
+                answer["content"] = json!({"mode":"any"});
+            }
+            msg["params"]["inputResponses"] = json!({"conditions":answer});
+        }
+        let res = send(
+            &app,
+            Request::post("/mcp")
+                .header("authorization", &token)
+                .header("content-type", "application/json")
+                .header("accept", "application/json, text/event-stream")
+                .header("mcp-protocol-version", "2026-07-28")
+                .header("mcp-method", "tools/call")
+                .header("mcp-name", "draft_conditions"),
+            msg.to_string(),
+        )
+        .await;
+        let body = value(res).await;
+        let result = &body["result"];
+        let draft = &result["structuredContent"];
+        match action {
+            "ask" => assert_eq!(
+                result["inputRequests"]["conditions"]["method"], "elicitation/create",
+                "{body}"
+            ),
+            "accept" => {
+                assert_eq!(draft["mode"], "any", "{body}");
+                assert_eq!(draft["edits"].as_array().unwrap().len(), 5);
+                assert_eq!(draft["edits"][3]["premises"], json!(["buoy"]));
+                assert_eq!(draft["edits"][4]["premises"], json!(["forest"]));
+            }
+            _ => assert_eq!(draft["status"], action, "{body}"),
+        }
+    }
+    args["mode"] = json!("all");
+    let all = tool(&app, &token, "draft_conditions", args).await;
+    assert_eq!(all["edits"][3]["premises"], json!(["buoy", "forest"]));
+    assert_eq!(
+        tool(&app, &token, "list_claims", json!({})).await["revision"],
+        0
+    );
+}
+
+#[tokio::test]
+async fn concurrent_authenticated_reads_share_a_consistent_projection() {
+    let app = setup(OWNER).await;
+    let token = authorize(&app).await.unwrap();
+    let changes = json!({"edits":[
+        {"op":"claim","key":"particle","text":"A new particle"},
+        {"op":"reason","claim":"particle","key":"atlas","side":"for","source":"ATLAS"}
+    ]});
+    tool(&app, &token, "apply_edits", changes).await;
+    let mut reads = tokio::task::JoinSet::new();
+    for i in 0..64 {
+        let token = token.clone();
+        let app = app.clone();
+        reads.spawn(async move {
+            let (name, args) = match i % 4 {
+                0 => ("fetch", json!({"id":"1-2"})),
+                1 => ("explain", json!({"claim":"particle","revision":2})),
+                2 => (
+                    "changes_since",
+                    json!({"claim":"particle","from_creation":true}),
+                ),
+                _ => ("list_claims", json!({"query":"atlas"})),
+            };
+            let res = tool(&app, &token, name, args).await;
+            let position = match name {
+                "fetch" => &res["metadata"]["revision"],
+                "changes_since" => &res["next_revision"],
+                _ => &res["revision"],
+            };
+            assert_eq!(position, 2);
+        });
+    }
+    while let Some(read) = reads.join_next().await {
+        read.unwrap();
     }
 }

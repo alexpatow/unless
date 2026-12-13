@@ -66,7 +66,16 @@ impl Engine {
     /// removes all support. Each candidate is tested against the full graph, so alternatives
     /// that become applicable after withdrawal still count.
     pub fn critical_evidence(&self, claim: ClaimId) -> Result<Vec<ReasonId>, Error> {
-        let explanation = self.explain(claim)?;
+        self.critical_evidence_at(claim, self.revision)
+    }
+
+    /// Test observations against the alternatives available at a saved revision.
+    pub fn critical_evidence_at(
+        &self,
+        claim: ClaimId,
+        revision: Revision,
+    ) -> Result<Vec<ReasonId>, Error> {
+        let explanation = self.explain_at(claim, revision)?;
         if matches!(
             explanation.standing,
             Standing::Unsupported | Standing::Refuted
@@ -79,7 +88,7 @@ impl Engine {
             .chain(&explanation.upstream)
             .filter(|g| g.premises.is_empty() && g.side == Side::For)
             .filter(|g| {
-                !self.evaluate(claim, self.revision, &[g.id]).active[&claim]
+                !self.evaluate(claim, revision, &[g.id]).active[&claim]
                     .iter()
                     .any(|other| other.side == Side::For)
             })

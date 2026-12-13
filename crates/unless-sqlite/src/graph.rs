@@ -1,3 +1,10 @@
+mod discovery;
+mod impact;
+mod review;
+pub use discovery::{Hit, Match};
+pub use impact::Difference;
+pub use review::{Blocker, Review};
+
 use crate::{Edit, Error, Result, Side};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -9,6 +16,7 @@ pub struct Claim {
     pub key: String,
     pub text: String,
     pub standing: String,
+    pub created_revision: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -20,6 +28,10 @@ pub struct Evidence {
     pub premises: Vec<String>,
 }
 
+fn is_definition(edit: &Edit) -> bool {
+    matches!(edit, Edit::Reason { .. })
+}
+
 /// A registered reason can be enabled but blocked by an unmet premise.
 #[derive(Debug, Serialize)]
 pub struct Reason {
@@ -27,6 +39,7 @@ pub struct Reason {
     pub evidence: Evidence,
     pub enabled: bool,
     pub blocked_by: Vec<String>,
+    #[serde(skip_serializing_if = "is_definition")]
     pub last_edit: Edit,
 }
 
@@ -57,7 +70,8 @@ pub struct Graph {
     claim_keys: HashMap<ClaimId, String>,
     reasons: HashMap<String, ReasonId>,
     reason_keys: HashMap<ReasonId, String>,
-    last_edit: HashMap<ReasonId, usize>,
+    history: HashMap<ReasonId, Vec<usize>>,
+    created: HashMap<ClaimId, usize>,
     edits: Vec<Edit>,
     revisions: Vec<Revision>,
     numbers: HashMap<Revision, usize>,
@@ -106,6 +120,18 @@ impl Graph {
             .ok_or_else(|| Error::Unknown("reason", key.into()))
     }
 
+    fn at(&self, id: ClaimId, n: usize) -> Result<Revision> {
+        let created = self.created[&id];
+        if n < created {
+            return Err(Error::BeforeClaim {
+                claim: self.claim_keys[&id].clone(),
+                created,
+                requested: n,
+            });
+        }
+        self.position(n)
+    }
+
     fn position(&self, n: usize) -> Result<Revision> {
         if n == 0 {
             return Err(unless::Error::BeforeClaim.into());
@@ -123,13 +149,14 @@ impl Graph {
                     if self.engine.claim_text(*id)? == text {
                         return Ok(false);
                     }
-                    return Err(Error::Invalid(format!(
+                    return Err(Error::Definition(format!(
                         "claim key {key} has different text"
                     )));
                 }
                 let id = self.engine.claim(text);
                 self.claims.insert(key.clone(), id);
                 self.claim_keys.insert(id, key.clone());
+                self.created.insert(id, self.revision() + 1);
                 None
             }
             Edit::Reason {
@@ -155,14 +182,14 @@ impl Graph {
                     .get(key)
                     .is_some_and(|existing| *existing != id)
                 {
-                    return Err(Error::Invalid(format!(
+                    return Err(Error::Definition(format!(
                         "reason key {key} has a different definition"
                     )));
                 }
                 if let Some(existing) = self.reason_keys.get(&id)
                     && existing != key
                 {
-                    return Err(Error::Invalid(format!(
+                    return Err(Error::Definition(format!(
                         "reason already registered as {existing}"
                     )));
                 }
@@ -197,7 +224,8 @@ impl Graph {
             return Ok(false);
         }
         if let Some(id) = reason {
-            self.last_edit.insert(id, self.revision());
+            let index = self.revision();
+            self.history.entry(id).or_default().push(index);
         }
         self.edits.push(edit.clone());
         self.revisions.push(revision);
@@ -226,6 +254,7 @@ impl Graph {
         Ok(Claim {
             key: self.claim_keys[&e.claim].clone(),
             text: self.engine.claim_text(e.claim)?.to_owned(),
+            created_revision: self.created[&e.claim],
             standing: format!("{:?}", e.standing),
         })
     }
@@ -239,35 +268,6 @@ impl Graph {
         })
     }
 
-    /// Search claim text, keys and active evidence. A claim's creation
-    /// revision identifies it without putting private text in a citation URL.
-    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<(usize, String)>> {
-        let terms: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
-        if terms.is_empty() {
-            return Err(Error::Invalid("supply a search query".into()));
-        }
-        let mut results = Vec::new();
-        for (index, edit) in self.edits.iter().enumerate() {
-            if results.len() == limit {
-                break;
-            }
-            let Edit::Claim { key, text } = edit else {
-                continue;
-            };
-            let view = self.engine.explain(self.claim(key)?)?;
-            let mut document = format!("{key} {text}");
-            for ground in view.grounds.iter().chain(&view.upstream) {
-                document.push(' ');
-                document.push_str(&ground.source);
-            }
-            let document = document.to_lowercase();
-            if terms.iter().all(|term| document.contains(term)) {
-                results.push((index + 1, text.clone()));
-            }
-        }
-        Ok(results)
-    }
-
     /// Resolve a search result at the exact revision the caller saw.
     pub fn citation(&self, created: usize, revision: usize) -> Result<Snapshot> {
         match created.checked_sub(1).and_then(|i| self.edits.get(i)) {
@@ -276,45 +276,34 @@ impl Graph {
         }
     }
 
-    /// List matching claims in stable key order, starting strictly after a key.
-    pub fn list(&self, query: &str, after: Option<&str>, limit: usize) -> Result<Vec<Claim>> {
-        let query = query.to_lowercase();
-        let mut items = Vec::new();
-        for (key, id) in &self.claims {
-            if items.len() == limit {
-                break;
-            }
-            if after.is_some_and(|cursor| key.as_str() <= cursor) {
-                continue;
-            }
-            if key.to_lowercase().contains(&query)
-                || self.engine.claim_text(*id)?.to_lowercase().contains(&query)
-            {
-                items.push(self.describe(&self.engine.explain(*id)?)?);
-            }
-        }
-        Ok(items)
-    }
-
     pub fn explain(&self, key: &str, revision: Option<usize>) -> Result<Snapshot> {
         let id = self.claim(key)?;
-        let revision = revision
-            .map(|n| self.position(n))
-            .transpose()?
-            .unwrap_or(self.engine.revision());
+        let revision = self.at(id, revision.unwrap_or(self.revision()))?;
         self.project(self.engine.explain_at(id, revision)?)
     }
 
     /// Current direct reasons, including withdrawn and blocked ones.
     pub fn reasons(&self, key: &str) -> Result<Vec<Reason>> {
+        self.reasons_at(key, self.revision())
+    }
+
+    fn reasons_at(&self, key: &str, revision: usize) -> Result<Vec<Reason>> {
         let claim = self.claim(key)?;
+        let position = self.at(claim, revision)?;
         let mut results = Vec::new();
         for id in self.reasons.values().filter(|id| id.claim() == claim) {
             let reason = self.engine.reason(*id)?;
-            let last_edit = self.edits[self.last_edit[id]].clone();
+            let history = &self.history[id];
+            let end = history.partition_point(|&i| i < revision);
+            if end == 0 {
+                continue;
+            }
+            let last_edit = self.edits[history[end - 1]].clone();
             let mut blocked_by = Vec::new();
             for premise in &reason.premises {
-                if self.engine.explain(*premise)?.standing != unless::Standing::Supported {
+                if self.engine.explain_at(*premise, position)?.standing
+                    != unless::Standing::Supported
+                {
                     blocked_by.push(self.claim_keys[premise].clone());
                 }
             }
@@ -338,8 +327,13 @@ impl Graph {
     }
 
     pub fn critical_evidence(&self, key: &str) -> Result<Vec<Evidence>> {
+        self.critical_at(key, self.revision())
+    }
+
+    pub fn critical_at(&self, key: &str, revision: usize) -> Result<Vec<Evidence>> {
+        let claim = self.claim(key)?;
         self.engine
-            .critical_evidence(self.claim(key)?)?
+            .critical_evidence_at(claim, self.at(claim, revision)?)?
             .into_iter()
             .map(|id| Ok(self.evidence(self.engine.reason(id)?)))
             .collect()
@@ -356,7 +350,8 @@ impl Graph {
     /// Follow the engine's watch after a durable revision, including changes
     /// to upstream grounds that leave the conclusion's standing unchanged.
     pub fn changes_since(&self, key: &str, after: usize, limit: usize) -> Result<Vec<Change>> {
-        let mut watch = self.engine.watch(self.claim(key)?, self.position(after)?)?;
+        let claim = self.claim(key)?;
+        let mut watch = self.engine.watch(claim, self.at(claim, after)?)?;
         let mut changes = Vec::new();
         while changes.len() < limit {
             let Some(change) = self.engine.poll(&mut watch) else {

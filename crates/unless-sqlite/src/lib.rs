@@ -15,8 +15,12 @@
 //! # Ok(())
 //! # }
 //! ```
+mod batch;
 mod graph;
-pub use graph::{Change, Claim, Evidence, Graph, Reason, Snapshot};
+pub use batch::{Receipt, Transition};
+pub use graph::{
+    Blocker, Change, Claim, Difference, Evidence, Graph, Hit, Match, Reason, Review, Snapshot,
+};
 
 use rusqlite::{Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -41,6 +45,24 @@ pub enum Error {
     Conflict { expected: usize, actual: usize },
     #[error("{0}")]
     Invalid(String),
+    #[error("request_id was already used with different edits or expected_revision")]
+    RequestConflict,
+    #[error("{claim} was created at revision {created}, after revision {requested}")]
+    BeforeClaim {
+        claim: String,
+        created: usize,
+        requested: usize,
+    },
+    #[error("{0}")]
+    Definition(String),
+    #[error("claim {claim} cannot depend on {premise} because it would create a cycle")]
+    Cycle { claim: String, premise: String },
+    #[error("edit {index} ({key}): {source}")]
+    AtEdit {
+        index: usize,
+        key: String,
+        source: Box<Error>,
+    },
     #[error("unsupported or inconsistent Unless database: {0}")]
     InvalidLog(String),
 }
@@ -85,14 +107,6 @@ pub enum Side {
     Against,
 }
 
-#[derive(Debug, Serialize)]
-pub struct Receipt {
-    pub before: usize,
-    pub revision: usize,
-    /// Position after each submitted edit, including no-ops.
-    pub revisions: Vec<usize>,
-}
-
 /// One connection and its cached projection. Concurrent connections see
 /// committed edits on their next read or write.
 pub struct Store {
@@ -132,6 +146,11 @@ impl Store {
                 )));
             }
         }
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS requests(
+                id TEXT PRIMARY KEY, body TEXT NOT NULL, receipt TEXT NOT NULL
+            ) STRICT;",
+        )?;
         tx.commit()?;
         let mut store = Self {
             db,
@@ -148,48 +167,5 @@ impl Store {
             return Err(error);
         }
         Ok(&self.graph)
-    }
-
-    /// Commit the whole batch or none of it. A watch can still inspect each
-    /// individual edit after commit. Supply a revision to reject stale writes.
-    pub fn apply(&mut self, expected_revision: Option<usize>, edits: &[Edit]) -> Result<Receipt> {
-        if edits.is_empty() {
-            return Err(Error::Invalid("supply at least one edit".into()));
-        }
-        let tx = self
-            .db
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        // Leave an empty cache on any failure, including a failed commit.
-        // The next operation reconstructs it solely from committed rows.
-        let mut graph = std::mem::take(&mut self.graph);
-        graph.refresh(&tx)?;
-        let before = graph.revision();
-        if let Some(expected) = expected_revision
-            && expected != before
-        {
-            self.graph = graph;
-            return Err(Error::Conflict {
-                expected,
-                actual: before,
-            });
-        }
-        let mut revisions = Vec::with_capacity(edits.len());
-        for edit in edits {
-            if graph.apply(edit)? {
-                tx.execute(
-                    "INSERT INTO edits(revision,body) VALUES(?1,?2)",
-                    rusqlite::params![graph.revision(), serde_json::to_string(edit)?],
-                )?;
-            }
-            revisions.push(graph.revision());
-        }
-        tx.commit()?;
-        let revision = graph.revision();
-        self.graph = graph;
-        Ok(Receipt {
-            before,
-            revision,
-            revisions,
-        })
     }
 }

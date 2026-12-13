@@ -78,7 +78,7 @@ impl Client {
 fn cern(command: &mut Command) {
     let mut client = Client::connect(command);
     let list = client.call("tools/list", json!({}));
-    assert_eq!(list["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(list["tools"].as_array().unwrap().len(), 10);
     let edit = json!({"expected_revision":0,"edits":[
         {"op":"claim","key":"particle","text":"A new particle near 125–126 GeV"},
         {"op":"reason","claim":"particle","key":"atlas","side":"for","source":"ATLAS · arXiv:1207.7214"},
@@ -97,7 +97,7 @@ fn cern(command: &mut Command) {
         "what_if_withdraw",
         json!({"claim":"particle","reasons":["atlas","cms"]}),
     );
-    assert_eq!(preview["preview"]["standing"], "Unsupported");
+    assert_eq!(preview["to"], "Unsupported");
     assert_eq!(
         client.tool("explain", target.clone())["standing"],
         "Supported"
@@ -114,11 +114,14 @@ fn cern(command: &mut Command) {
     let then = client.tool("explain", json!({"claim":"particle","revision":2}));
     assert_eq!(then["grounds"].as_array().unwrap().len(), 1);
     assert_eq!(then["grounds"][0]["key"], "atlas");
-    let changes = client.tool("changes_since", json!({"claim":"particle","after":2}));
+    let changes = client.tool(
+        "changes_since",
+        json!({"claim":"particle","after":2,"audit":true}),
+    );
     assert_eq!(changes["next_revision"], 3);
     assert_eq!(changes["changes"][0]["grounds_changed"], true);
     assert_eq!(changes["changes"][0]["standing_changed"], false);
-    assert_eq!(changes["changes"][0]["before"], then);
+    assert_eq!(changes["changes"][0]["before"]["grounds"], then["grounds"]);
     client.close();
 }
 
