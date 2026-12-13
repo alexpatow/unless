@@ -2,6 +2,7 @@
 /site/dist/
 /site/node_modules/
 .env
+.env.*
 .DS_Store
 .idea/
 
