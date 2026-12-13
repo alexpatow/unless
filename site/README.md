@@ -32,3 +32,13 @@ from [mise.toml](../mise.toml) when missing, then runs the same frozen install
 and build as the local task. Run `bash site/scripts/vercel.sh` from the root
 to check the deployment build. The documentation needs no environment
 variables, database or server credentials.
+
+## Link previews
+
+The build renders one 1200 × 630 PNG for each page using the fonts and flag
+from the site. The canonical origin lives in `astro.config.mjs`. Set chapter
+descriptions and select pages with a video in `src/data/sharing.ts`.
+
+The MP4 files ship with the site. After changing the graph or the timeline
+in `scripts/social/`, run `bun run render:video` from `site/` with FFmpeg on
+your path. Pass `unless`, `uber` or `orbit` to render a single film.

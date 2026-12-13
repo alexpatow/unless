@@ -39,6 +39,8 @@ run = "cargo run --quiet --locked --example revisit --"
 description = "Run the examples"
 run = [
     "cargo run --locked --example ingenuity",
+    "cargo run --locked --example uber",
+    "cargo run --locked --example orbit",
     "cargo run --locked --example cern",
     "cargo run --locked --example netflix",
     "cargo run --locked --example bicep2",

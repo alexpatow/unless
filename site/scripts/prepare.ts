@@ -2,6 +2,7 @@ import { cpSync, rmSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { stylesheet } from "./stylex";
 import { buildLibrary } from "./rust";
+import { renderCards } from "./social/cards";
 
 import { cases, readCase, type Case } from "../src/data/cases";
 import type { Chapter } from "./fragments";
@@ -138,6 +139,7 @@ const guide = {
     sections: Array.from(html.matchAll(/<h2 id="([^"]+)">(.+?)<\/h2>/g), ([, id, text]) => ({ id, text })),
   })),
 };
+await renderCards(out, pages, examples);
 await Bun.write(out + "/search.json", JSON.stringify(search));
 await Bun.write("site/.generated/styles.json", JSON.stringify({ s, o }));
 await Bun.write("site/.generated/guide.json", JSON.stringify(guide));

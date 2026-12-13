@@ -1,6 +1,7 @@
 ---
 import Layout from "../../components/Layout.astro";
 import Chapters from "../../components/Chapters.astro";
+import { summaries } from "../../data/sharing";
 import { cls, s, icon } from "../../ui";
 import { pages, story } from "../../../.generated/guide.json";
 
@@ -13,7 +14,7 @@ const page = pages[index];
 const next = pages[index + 1];
 ---
 
-<Layout title={`${page.title} · Unless`} section="Guide">
+<Layout title={`${page.title} · Unless`} section="Guide" summary={summaries[page.slug]}>
   <main id="main" class={cls(s.frame, s.book)}>
     <aside class={cls(s.sidebar)}>
       <nav aria-label="Documentation">

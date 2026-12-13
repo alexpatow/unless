@@ -1,0 +1,39 @@
+---
+import { cardPath, films } from "../data/sharing";
+
+interface Props { title: string; summary: string; }
+const { title, summary } = Astro.props;
+const path = Astro.url.pathname;
+const url = new URL(path, Astro.site);
+const image = new URL(cardPath(path), url);
+const video = films[path] && new URL(`/videos/${films[path]}.mp4`, url);
+const alt = `${title}. An evidence graph traces black source nodes to an orange decision.`;
+---
+<link rel="canonical" href={url} />
+<meta name="description" content={summary} />
+<meta property="og:type" content={path === "/" || path === "/examples/" ? "website" : "article"} />
+<meta property="og:site_name" content="Unless" />
+<meta property="og:locale" content="en_US" />
+<meta property="og:url" content={url.href} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={summary} />
+<meta property="og:image" content={image.href} />
+<meta property="og:image:secure_url" content={image.href} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt} />
+{video && <>
+  <meta property="og:video" content={video.href} />
+  <meta property="og:video:secure_url" content={video.href} />
+  <meta property="og:video:type" content="video/mp4" />
+  <meta property="og:video:width" content="1280" />
+  <meta property="og:video:height" content="720" />
+</>}
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@alexpatow" />
+<meta name="twitter:creator" content="@alexpatow" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={summary} />
+<meta name="twitter:image" content={image.href} />
+<meta name="twitter:image:alt" content={alt} />

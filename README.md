@@ -2,7 +2,7 @@
 
 Unless is a Rust library that tracks why you made a decision. Change one piece of evidence and it shows you which conclusions still hold.
 
-[Getting started](https://unless-docs.vercel.app/docs/getting-started/) · [Examples](https://unless-docs.vercel.app/examples/) · [Rust API](https://unless-docs.vercel.app/api/unless/) · [MCP guide](https://unless-docs.vercel.app/docs/mcp/)
+[Getting started](https://unless.alexpatow.com/docs/getting-started/) · [Examples](https://unless.alexpatow.com/examples/) · [Rust API](https://unless.alexpatow.com/api/unless/) · [MCP guide](https://unless.alexpatow.com/docs/mcp/)
 
 ## Try it
 
@@ -19,6 +19,8 @@ sources with runnable Rust reconstructions. Run them from the checkout.
 
 ```sh
 cargo run --example ingenuity
+cargo run --example uber
+cargo run --example orbit
 cargo run --example cern
 cargo run --example netflix
 cargo run --example bicep2

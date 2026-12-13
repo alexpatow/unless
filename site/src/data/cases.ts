@@ -2,6 +2,81 @@
 // Each section is paired with one block of a runnable Rust program.
 export const cases = [
   {
+    slug: "uber",
+    question: "Why now?",
+    lesson:
+      "Combine an old problem with two new capabilities. See why the same evidence can justify a pilot and leave expansion an open question.",
+    year: "2005–10",
+    topic: "Timing",
+    title: "Why Uber became possible",
+    summary:
+      "San Francisco already had a pickup problem. What changed in 2008 that made it worth testing a car service on an iPhone?",
+    method: "support_if",
+    steps: [
+      {
+        title: "2005 · The cab that never came",
+        text: "In [San Francisco’s taxi availability study](https://archives.sfmta.com/cms/rtaxi/documents/2005TaxiAvailabilityStudy.pdf#page=4), 35% of dispatched taxis never arrived. On Friday and Saturday evenings, between 6 p.m. and midnight, the figure reached 72%. A rider could get through to a dispatcher and still be stranded.",
+        model:
+          "That gives us evidence of unreliable pickup. It tells us little about growth in demand. For this pilot, we also require a way to distribute an app and a way for the phone to locate the rider.",
+      },
+      {
+        title: "July 2008 · Two things arrive together",
+        text: "Apple reported [more than ten million App Store downloads](https://www.apple.com/newsroom/2008/07/14iPhone-App-Store-Downloads-Top-10-Million-in-First-Weekend/) in the first weekend. The [iPhone 3G shipped with GPS](https://www.apple.com/newsroom/2008/07/14Apple-Sells-One-Million-iPhone-3Gs-in-First-Weekend/). A rider could install an app and use the phone to say where to send a car.",
+        model:
+          "Enter the two reports one at a time. Distribution alone leaves the pilot short of a requirement. When we add GPS, `support_if` joins those two developments to the three-year-old pickup problem. The pilot becomes `Supported`.",
+      },
+      {
+        title: "2010 · A test worth running",
+        text: "In [his account of Uber’s founding](https://www.uber.com/us/en/newsroom/ubers-founding/), Travis Kalanick describes a three-car test in New York in January 2010 and the San Francisco launch on May 31. The early idea was a private car on demand.",
+        model:
+          "Would riders keep paying more for reliable pickup? We make that a requirement for expansion. Neither the taxi survey nor Apple’s announcements answer it. The model supports testing the idea while leaving expansion `Unsupported`.",
+      },
+      {
+        title: "What if the phone couldn’t locate you?",
+        text: "A rider could still type a street address. Would that be the same experiment?",
+        model:
+          "Withdraw GPS in a preview. Our particular pilot loses support because we required automatic location. A version that accepts a typed address would need another route to support. The original decision stays intact.",
+      },
+    ],
+  },
+  {
+    slug: "orbit",
+    question: "Which bet depends on cheaper launches?",
+    lesson:
+      "Take one price forecast out of two decisions. The commercial case loses support. The flight experiment still makes sense.",
+    year: "2017–25",
+    topic: "Sensitivity",
+    title: "Data centers in space?",
+    summary: "Would you still send two computers into orbit if launch prices never came down?",
+    method: "what_if_withdraw",
+    steps: [
+      {
+        title: "2017 · A server on the space station",
+        text: "Hewlett Packard Enterprise sent a high-performance computer to the International Space Station. [NASA describes how it kept running](https://spinoff.nasa.gov/node/11565) for more than a year and a half. Putting a computer in orbit was already possible.",
+        model:
+          "Keep that first claim narrow. A computer operating inside a space station tells us little about the cost of running an entire fleet of satellites.",
+      },
+      {
+        title: "2025 · Can the computers talk to each other?",
+        text: "In a lab, [Google’s Project Suncatcher](https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/) demonstrated an optical link carrying 800 gigabits per second in each direction. The team proposed testing distributed computing on two satellites.",
+        model:
+          "Our rule combines the ISS result with the bench test to support a flight experiment. How the link performs between moving satellites is precisely what the experiment would investigate.",
+      },
+      {
+        title: "The price of getting there",
+        text: "Google modeled a scenario in which launch prices fall below $200 per kilogram by the mid-2030s. At that price, its estimate for launch and operations approaches the electricity bill of a comparable terrestrial facility per kilowatt-year. That comparison covers only part of the cost of a data center.",
+        model:
+          "Suppose an analyst accepts the forecast for planning. Pursuing this particular cost case requires both the technical rationale and the price assumption. `Supported` records what the analyst accepts. The price remains a forecast.",
+      },
+      {
+        title: "Leave launch prices where they are",
+        text: "A skeptic declines to count the forecast. Which proposal should come off the agenda?",
+        model:
+          "Ask `dependents` which decisions use the forecast. Only the cost case appears. Preview withdrawing the forecast there with `what_if_withdraw`. The cost case loses support. The flight test still has both of its premises, and the saved assessment stays intact.",
+      },
+    ],
+  },
+  {
     slug: "ingenuity",
     question: "What’s still missing?",
     lesson:
