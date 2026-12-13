@@ -67,6 +67,75 @@ async fn get_path(app: &Router, path: &str, token: &str) -> Response {
 }
 
 #[tokio::test]
+async fn server_identity_matches_its_public_page_and_both_discovery_methods() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let app = setup(OWNER).await;
+    let token = authorize(&app).await.unwrap();
+    let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+        "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}
+    }});
+    let hello = value(call(&app, &token, init).await).await;
+    let info = &hello["result"]["serverInfo"];
+    assert_eq!(info["title"], "Unless");
+    assert_eq!(info["websiteUrl"], format!("https://{HOST}/"));
+    let home = get_path(&app, "/", "").await;
+    assert_eq!(home.status(), StatusCode::OK);
+    let html = String::from_utf8(to_bytes(home.into_body(), 8192).await.unwrap().to_vec()).unwrap();
+    assert!(html.contains(info["description"].as_str().unwrap()));
+    assert!(html.contains(RESOURCE));
+    let icon = &info["icons"][0];
+    assert_eq!(icon["mimeType"], "image/png");
+    assert_eq!(icon["sizes"], json!(["96x96"]));
+    let png = get_path(&app, "/icon.png", "").await;
+    assert_eq!(png.headers()["content-type"], "image/png");
+    let bytes = to_bytes(png.into_body(), 8192).await.unwrap();
+    assert_eq!(
+        info["icons"][0]["src"],
+        format!("data:image/png;base64,{}", STANDARD.encode(&bytes))
+    );
+
+    let discover = json!({"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{
+        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+        "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+        "io.modelcontextprotocol/clientCapabilities":{}
+    }}});
+    let res = send(
+        &app,
+        Request::post("/mcp")
+            .header("authorization", &token)
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2026-07-28")
+            .header("mcp-method", "server/discover"),
+        discover.to_string(),
+    )
+    .await;
+    let discovered = value(res).await;
+    assert_eq!(
+        &discovered["result"]["_meta"]["io.modelcontextprotocol/serverInfo"],
+        info
+    );
+}
+
+#[tokio::test]
+async fn tools_have_titles_and_identify_the_only_write() {
+    let app = setup(OWNER).await;
+    let token = authorize(&app).await.unwrap();
+    let list = json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}});
+    let result = value(call(&app, &token, list).await).await;
+    let tools = result["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 9);
+    for tool in tools {
+        assert!(tool["title"].as_str().is_some_and(|s| !s.is_empty()));
+        assert_eq!(
+            tool["annotations"]["readOnlyHint"],
+            tool["name"] != "apply_edits"
+        );
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
+    }
+}
+
+#[tokio::test]
 async fn requires_owner_and_bearer() {
     let app = setup(OWNER).await;
     let metadata =

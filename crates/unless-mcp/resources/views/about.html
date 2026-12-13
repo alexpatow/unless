@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unless</title>
+  <meta name="description" content="{{ description }}">
+  <link rel="icon" href="/icon.png">
+  <style>
+    :root { color-scheme: light dark }
+    body { margin: 15vh auto; padding: 0 24px; max-width: 32rem; font: 17px/1.5 system-ui }
+    h1 { display: flex; align-items: center; gap: .35em; letter-spacing: -.04em }
+    img { margin-left: -6px }
+    code { display: block; padding: .8rem 1rem; border: 1px solid #8886; border-radius: 6px; overflow-wrap: anywhere }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><img src="/icon.png" width="48" height="48" alt="">Unless</h1>
+    <p>{{ description }}</p>
+    <p>To connect, add this URL to your MCP client and choose OAuth.</p>
+    <code>https://{{ host }}/mcp</code>
+    <p>Only the graph owner can approve access.</p>
+  </main>
+</body>
+</html>

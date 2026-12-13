@@ -30,6 +30,17 @@ impl Client {
             }),
         );
         assert_eq!(init["serverInfo"]["name"], "unless-mcp");
+        assert_eq!(init["serverInfo"]["title"], "Unless");
+        assert_eq!(
+            init["serverInfo"]["description"],
+            env!("CARGO_PKG_DESCRIPTION")
+        );
+        assert!(
+            init["serverInfo"]["icons"][0]["src"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,")
+        );
         let notification = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
         writeln!(client.child.stdin.as_mut().unwrap(), "{notification}").unwrap();
         client

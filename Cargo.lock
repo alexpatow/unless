@@ -4268,6 +4268,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "laravel-rust",
  "oauth-provider",
  "oauth-provider-axum",

@@ -8,8 +8,9 @@ use axum::{
     Json,
     extract::{Path, Request},
     http::StatusCode,
-    response::{IntoResponse, Response},
+    response::{Html, IntoResponse, Response},
 };
+use laravel::view::{data, view};
 use laravel::{container::Inject, routing::Router, session::Session};
 use rmcp::transport::streamable_http_server::{
     StreamableHttpService, session::never::NeverSessionManager,
@@ -33,6 +34,8 @@ pub fn web(route: &mut Router, callback_path: &str) {
 }
 
 pub fn api(route: &mut Router, guard: RequireOwner) {
+    route.get("/", about);
+    route.get("/icon.png", icon);
     route.get("/healthz", health);
     route.get("/.well-known/oauth-authorization-server", oauth);
     route.get("/.well-known/oauth-protected-resource", oauth);
@@ -45,6 +48,31 @@ pub fn api(route: &mut Router, guard: RequireOwner) {
         route.any("/mcp", mcp);
         route.get("/claims/{id}", document);
     });
+}
+
+async fn about(server: Inject<Server>) -> Response {
+    let page = view(
+        "unless::about",
+        data! {
+            description => env!("CARGO_PKG_DESCRIPTION"),
+            host => server.host.as_deref(),
+        },
+    );
+    match page.render() {
+        Ok(html) => Html(html.to_string()).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn icon() -> Response {
+    (
+        [
+            ("content-type", "image/png"),
+            ("cache-control", "public, max-age=86400"),
+        ],
+        crate::tools::FLAG,
+    )
+        .into_response()
 }
 
 async fn health() -> &'static str {

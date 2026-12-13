@@ -1,6 +1,6 @@
 [package]
 name = "unless-mcp"
-description = "MCP server for Unless"
+description = "Track the evidence behind a decision. See what needs to be true and which conclusions still hold when the evidence changes."
 version.workspace = true
 edition.workspace = true
 rust-version = "1.99"
@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "form", "query"] }
 laravel = { package = "laravel-rust", version = "0.3.0", default-features = false, features = ["minijinja"] }
 oauth-provider = "0.1.4"
