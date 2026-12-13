@@ -6,8 +6,6 @@ import { renderCards } from "./social/cards";
 
 import { cases } from "../src/data/cases";
 import type { Chapter } from "./fragments";
-import { icon } from "../src/icons";
-const { readTrials, fieldStory } = await import("./field");
 const { codeBlock, paragraph, prose, s, o } = await import("./fragments");
 
 process.chdir(resolve(import.meta.dir, "../.."));
@@ -24,7 +22,6 @@ const chapters = [
   ["Research", "discovery"],
   ["Research", "claims-and-reasons"],
   ["Research", "what-if"],
-  ["Research", "field-trials"],
   ["Review", "monitoring"],
   ["Review", "history"],
   ["Review", "watches"],
@@ -90,13 +87,11 @@ for (const [pkg, file, name] of fonts) {
   cpSync(dir + "/LICENSE", out + "/fonts/" + name + "-LICENSE.txt");
 }
 const base = await Promise.all(
-  ["global", "field", "graph"].map((name) => Bun.file(`site/src/styles/${name}.css`).text()),
+  ["global", "graph"].map((name) => Bun.file(`site/src/styles/${name}.css`).text()),
 );
 await Bun.write(out + "/style.css", [...base, stylesheet()].join("\n"));
-const trace = readTrials(runExample("crates/unless/examples/field_trials.rs"));
 const guide = {
   graph,
-  story: fieldStory(trace, icon("arrow"), icon("left")),
   examples: cases.map(({ steps, ...item }) => ({
     ...item,
     steps: steps.map(({ text, calls, ...step }) => ({

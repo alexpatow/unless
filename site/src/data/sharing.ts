@@ -14,7 +14,6 @@ export const summaries: Record<string, string> = {
   evaluation: "Replay a decision using only the evidence available at the time.",
   integration: "Host the Unless MCP server with SQLite, GitHub sign-in and OAuth.",
   mcp: "Explore the MCP tools for tracing evidence, testing assumptions and reviewing proposed changes.",
-  "field-trials": "See how one observation can support several research projects.",
   discovery:
     "Extract figures from a report with your assistant and discover connections across earlier observations.",
   history: "Recover the evidence behind a decision at an earlier revision.",

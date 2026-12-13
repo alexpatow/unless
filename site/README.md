@@ -4,7 +4,7 @@ Run `mise install` and `mise run site` from the repository root. Open
 [localhost:4321](http://127.0.0.1:4321/). Set `PORT` to change the preview port.
 Use `mise run site-build` after edits, then reload the preview.
 
-Bun runs Astro and builds the homepage graph and field trial with the core
+Run Astro with Bun. The homepage graph uses the core
 engine. The site is static. It never connects to a visitor’s MCP server.
 Run `mise exec -- bun site/scripts/check-cases.ts` to replay the published calls
 in order on a fresh in-memory graph for each example. This runs as part of
@@ -18,10 +18,10 @@ in order on a fresh in-memory graph for each example. This runs as part of
 | Guide chapters | [content](content) and the chapter list in [scripts/prepare.ts](scripts/prepare.ts) |
 | Historical cases | [src/data/cases.ts](src/data/cases.ts) and [Uber’s notebook](src/data/uber.ts) |
 | Typography, layout and interaction states | [src/styles](src/styles) |
-| Search, graph and field trial controls | [public](public) |
+| Search, graph and notebook controls | [public](public) |
 
-StyleX handles components. The CSS files cover global rules, animated graph
-states and field trial transitions. The build writes compiled styles, example
+StyleX handles components. The CSS files cover global rules and animated graph
+states. The build writes compiled styles, example
 calls and page data to `.generated/`. Edit the sources above.
 
 ## Vercel

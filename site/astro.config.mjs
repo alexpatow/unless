@@ -9,7 +9,8 @@ export default defineConfig({
     "/api/unless/": "/docs/mcp/",
     "/docs/": "/docs/why-unless/",
     "/docs/model/": "/docs/technical-specs/",
-    "/docs/release/": "/docs/field-trials/",
+    "/docs/release/": "/docs/claims-and-reasons/",
+    "/docs/field-trials/": "/docs/discovery/",
     "/docs/designing-a-watch/": "/docs/watches/",
   },
 });

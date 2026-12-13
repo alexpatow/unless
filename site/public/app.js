@@ -15,7 +15,6 @@ menu.onclick = () => toggleMenu(false);
 
 async function search() {
   toggleMenu(false);
-  if (document.querySelector("#evidence[open]")) return;
   if (!dialog.open) dialog.showModal();
   input.value = "";
   input.focus();
