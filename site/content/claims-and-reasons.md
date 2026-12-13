@@ -2,6 +2,8 @@
 
 A claim is a statement you might want to revisit. A reason records why you support or oppose that statement. A decision is a claim about what to do.
 
+In a [shared workspace](/docs/workspaces/), a colleague can add evidence to a claim you recorded. Each of you can then write a separate `decision` using that claim. Only you can set the reasons for your decision.
+
 ## Keep the observation narrow
 
 “Uber reported record trips” and “riders will keep paying full fare” need different evidence. Record the first with the dated company post. For the second, ask for a cohort of returning riders and the fares they actually paid.

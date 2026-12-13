@@ -12,7 +12,8 @@ export const summaries: Record<string, string> = {
   "getting-started": "Connect an MCP client and ask what a second observation at CERN adds to the first.",
   monitoring: "Return to an investment thesis after an earnings report. Which assumptions still hold?",
   evaluation: "Replay a decision using only the evidence available at the time.",
-  integration: "Host the Unless MCP server with SQLite, GitHub sign-in and OAuth.",
+  workspaces: "Share evidence, keep separate judgments and see whose decisions a new report affects.",
+  integration: "Host Unless with SQLite and OAuth. Choose who can read and edit each workspace.",
   mcp: "Explore the MCP tools for tracing evidence, testing assumptions and reviewing proposed changes.",
   discovery:
     "Extract figures from a report with your assistant and discover connections across earlier observations.",

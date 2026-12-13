@@ -17,12 +17,14 @@ A contested premise blocks any rule that requires it. Other independent reasons 
 
 ## Edit history
 
-One SQLite database stores one graph. Batches commit atomically. Each effective edit advances the revision. Repeating an identical definition leaves the revision alone. Corrections can disable a reason while preserving its historical use.
+One SQLite database stores a separate graph for each [workspace](/docs/workspaces/). Keys, revisions and dependencies are local to a graph. Batches commit atomically. Each effective edit advances that graph’s revision. Repeating an identical definition leaves the revision alone. Corrections can disable a reason while preserving its historical use.
+
+Each saved edit records the member ID, display name at the time and a UTC timestamp. A decision is a claim with an owner. Any editor can contribute to an ordinary claim. Only the decision owner can add reasons directly to a decision, and only a reason’s author can change its status.
 
 ## Review limits
 
-The server returns up to 50 claims in a list or impact page, 20 replay events per page and 20 search hits. Explanations include up to 50 blocker paths. Follow the remaining claim keys when a traversal is truncated. [MCP tools](/docs/mcp/) describes the cursors.
+The server returns up to 50 claims or decisions in a list or impact page, 20 replay events per page and 20 search hits. Explanations include up to 50 blocker paths. Follow the remaining claim keys when a traversal is truncated. [MCP tools](/docs/mcp/) describes the cursors.
 
 ## Client and server
 
-Use local stdio or OAuth-protected Streamable HTTP. Search and fetch need an HTTPS citation origin and are available over HTTP. The hosted transport accepts requests up to 1 MiB. The assistant supplies judgments, extraction and prose. The server stores claim text and source references, evaluates rules and returns structured results.
+Local stdio and OAuth-protected Streamable HTTP expose the same tools. Hosted citations use authenticated HTTPS links. Local citations use `unless://` URLs. Both resolve through `fetch`. The hosted transport accepts requests up to 1 MiB. The assistant supplies judgments, extraction and prose. The server stores claim text and source references, evaluates rules and returns structured results.

@@ -30,7 +30,7 @@ Start another conversation with the same server.
 
 > We’re considering a lower fare. What evidence do we already have that drivers could still earn as much per hour? Look for time spent waiting, picking up and carrying passengers. Show me gaps and corrections before you propose a conclusion.
 
-Your assistant can try several short searches with `list_claims`, page through the results and inspect promising records with `explain`. A pickup-time comparison might lead to a breakdown of the driver’s hour. Look for an independent record of expenses, incentives and earnings before drawing conclusions about take-home pay.
+Start with `search` to look across your [workspaces](/docs/workspaces/). For a deeper pass, choose one workspace and page through `list_claims`. Carry its ID into `explain`. A pickup-time comparison might lead to a breakdown of the driver’s hour. Look for an independent record of expenses, incentives and earnings before drawing conclusions about take-home pay.
 
 `dependents` tells you where you already used a claim. A new connection can emerge from reading two records that have never been linked. The assistant makes that judgment. Text matches alone cannot establish that two figures refer to the same population.
 
