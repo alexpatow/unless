@@ -10,7 +10,7 @@ export function splitPatch(diff: string) {
   let lines = 0;
   let bytes = 0;
   // Read can also shorten individual long lines, even in a small file.
-  for (const [line] of diff.matchAll(/[^\n]{1,1600}\n?|\n/gu)) {
+  for (const [line] of diff.matchAll(/[^\n]{1,950}\n?|\n/gu)) {
     const size = Buffer.byteLength(line);
     if (part && (lines >= 1000 || bytes + size > 16_000 || !part.endsWith("\n"))) {
       parts.push(part);
@@ -50,8 +50,7 @@ type Block = {
   content?: unknown;
 };
 
-type Finding = { path: string; line: number; body: string };
-type Result = { complete: boolean; checks: string[]; findings: Finding[] };
+type Result = { complete: boolean; checks: string[] };
 type Message = {
   type: string;
   message?: { content?: readonly Block[] | string };
@@ -82,8 +81,6 @@ export function missingParts(dir: string, count: number, messages: Message[]) {
   return [...missing];
 }
 
-const label = "<!-- unless-claude-review -->";
-
 // Checks are plain text. Prevent Markdown directives and mentions in the summary.
 function plain(text: string) {
   return text
@@ -102,29 +99,21 @@ export function verify(dir: string, count: number, messages: Message[], head: st
   if (!result?.complete || !result.checks.some((check) => check.trim())) {
     throw Error("Review incomplete. No completed checks were returned.");
   }
-  const comments = result.findings.map(({ path, line, body }) => {
-    if (!path || !Number.isSafeInteger(line) || line < 1 || !body.trim())
-      throw Error("Invalid review finding.");
-    return { path, line, body: body.replaceAll("@", "@\u200b") };
-  });
-  const title = `Claude Code reviewed \`${head.slice(0, 12)}\``;
-  const coverage = `Read ${count} of ${count} patch parts. Reported ${comments.length} new ${comments.length === 1 ? "finding" : "findings"}.`;
-  const checks = result.checks.map((check) => `<pre>${plain(check)}</pre>`).join("\n");
-  const body = `${label}\n**${title}**\n\n${coverage}\n\n<details><summary>Checks</summary>\n\n${checks}\n\n</details>`;
-  return { body, comments };
-}
-
-export function previouslyReviewed(feedback: string) {
-  return feedback
-    .split("\n")
-    .filter(Boolean)
-    .some((line) => {
-      const { author, body } = JSON.parse(line);
-      return (
-        (author === "claude[bot]" && body?.includes("## Code review")) ||
-        (author === "github-actions[bot]" && body?.startsWith(label))
-      );
-    });
+  const checks = result.checks.filter((check) => check.trim()).map((check) => `<li>${plain(check)}</li>`);
+  // Only surface counts for known tools. Arguments and results stay on the runner.
+  const calls = messages.flatMap(({ type, message }) =>
+    type === "assistant" && Array.isArray(message?.content) ? message.content : [],
+  );
+  const tools = ["Read", "Grep", "Glob", "Agent", "Bash", "mcp__github_inline_comment__create_inline_comment"]
+    .map(
+      (name) =>
+        [name, calls.filter((block) => block.type === "tool_use" && block.name === name).length] as const,
+    )
+    .filter(([, n]) => n)
+    .map(([name, n]) => `${name} × ${n}`)
+    .join(", ");
+  const coverage = `Read ${count}/${count} patch parts for \`${head.slice(0, 12)}\`.`;
+  return `${coverage} ${tools}\n\n<ul>\n${checks.join("\n")}\n</ul>\n`;
 }
 
 function required(key: string) {
@@ -147,12 +136,7 @@ if (import.meta.main && process.argv[2] === "verify") {
   const dir = required("PATCH_DIR");
   const count = Number(required("PART_COUNT"));
   const messages = JSON.parse(readFileSync(required("EXECUTION_FILE"), "utf8"));
-  const review = verify(dir, count, messages, required("HEAD_SHA"));
-  console.log(
-    `Read ${count}/${count} patch parts for ${required("HEAD_SHA").slice(0, 12)}. New findings: ${review.comments.length}.`,
-  );
-  appendFileSync(required("GITHUB_STEP_SUMMARY"), review.body + "\n");
-  const feedback = readFileSync(join(dir, "feedback.jsonl"), "utf8");
-  const quiet = !review.comments.length && previouslyReviewed(feedback);
-  appendFileSync(required("GITHUB_OUTPUT"), `review=${quiet ? "quiet" : JSON.stringify(review)}\n`);
+  const summary = verify(dir, count, messages, required("HEAD_SHA"));
+  console.log(summary.split("\n", 1)[0]);
+  appendFileSync(required("GITHUB_STEP_SUMMARY"), summary);
 }

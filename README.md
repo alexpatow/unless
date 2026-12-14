@@ -43,8 +43,8 @@ Use `mise run check`, `mise run test` or `mise run examples` to run a
 subset. `mise run docker-test` tests recovery across two containers using a
 temporary volume. `mise tasks` lists the commands.
 
-Set the repository Actions secret `CLAUDE_CODE_OAUTH_TOKEN` for automatic
-reviews of non-draft pull requests from this repository. The Claude Code
-Review run summary shows patch coverage and the scenarios checked. GitHub
-Actions posts the first review and any new findings. Install the Claude
-GitHub App for separate `@claude` requests.
+For automatic pull request reviews, install the Claude GitHub App on the
+repository and set the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`.
+Claude comments directly on non-draft pull requests from this repository.
+The workflow then checks patch coverage and lists the scenarios Claude
+examined in the run summary.

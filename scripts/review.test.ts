@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { missingParts, prepare, previouslyReviewed, splitPatch, verify } from "./review";
+import { missingParts, prepare, splitPatch, verify } from "./review";
 
 const head = "1234567890abcdef";
 const changes = "++ Évidence\n".repeat(2200);
@@ -24,7 +24,7 @@ function read(dir: string, number: number, offset = 1) {
 
 const clean = {
   type: "result",
-  structured_output: { complete: true, checks: ["A stale write returns a conflict."], findings: [] },
+  structured_output: { complete: true, checks: ["A stale write returns a conflict."] },
 };
 
 test("patch splitting is lossless, bounded by bytes and lines and rejects an empty diff", () => {
@@ -37,7 +37,7 @@ test("patch splitting is lossless, bounded by bytes and lines and rejects an emp
     const parts = splitPatch(diff);
     expect(parts.join("")).toBe(diff);
     for (const part of parts) {
-      expect(part.split("\n").every((line) => [...line].length <= 1600)).toBe(true);
+      expect(part.split("\n").every((line) => line.length <= 1900)).toBe(true);
       expect(Buffer.byteLength(part)).toBeLessThanOrEqual(16000);
       expect(part.trimEnd().split("\n").length).toBeLessThanOrEqual(1000);
     }
@@ -51,11 +51,12 @@ describe("review coverage", () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   test("a complete review may legitimately have no findings", () => {
-    const review = verify(dir, count, [...reads, clean], head);
-    expect(review.comments).toHaveLength(0);
-    expect(review.body).toContain("3 of 3");
-    expect(review.body).toContain("A stale write");
-    expect(review.body).not.toContain("Évidence");
+    const summary = verify(dir, count, [...reads, clean], head);
+    expect(summary).toContain("3/3");
+    expect(summary).toContain(head.slice(0, 12));
+    expect(summary).toContain("Read × 3");
+    expect(summary).toContain("A stale write");
+    expect(summary).not.toContain("Évidence");
   });
 
   test("a missing, failed, partial or unrelated read cannot count", () => {
@@ -89,30 +90,13 @@ describe("review coverage", () => {
     }
   });
 
-  test("a mention or a comment by another bot cannot suppress the first review", () => {
-    const earlier = (body: string) => JSON.stringify({ author: "claude[bot]", body });
-    expect(previouslyReviewed(earlier("Explaining a function"))).toBe(false);
-    expect(previouslyReviewed(earlier("## Code review\nNo issues found."))).toBe(true);
-    expect(previouslyReviewed("")).toBe(false);
-  });
-
-  test("only the requested fields can become inline findings", () => {
-    const finding = { path: "src/lib.rs", line: 8, body: "The second call loses the first member’s note." };
+  test("checks are plain text in the job summary", () => {
     const response = {
       type: "result",
-      structured_output: {
-        ...clean.structured_output,
-        checks: ["</pre> @user"],
-        findings: [{ ...finding, side: "LEFT" }],
-      },
+      structured_output: { complete: true, checks: ["</li> @user"] },
     };
-    const review = verify(dir, count, [...reads, response], head);
-    expect(review.comments).toEqual([finding]);
-    expect(review.body).toContain("&lt;/pre&gt;");
-    expect(review.body).not.toContain("@user");
-    expect(previouslyReviewed(JSON.stringify({ author: "github-actions[bot]", body: review.body }))).toBe(
-      true,
-    );
-    expect(previouslyReviewed(JSON.stringify({ author: "other", body: review.body }))).toBe(false);
+    const summary = verify(dir, count, [...reads, response], head);
+    expect(summary).toContain("&lt;/li&gt;");
+    expect(summary).not.toContain("@user");
   });
 });
