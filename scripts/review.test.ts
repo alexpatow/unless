@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { missingParts, prepare, splitPatch, verify } from "./review";
+import { missingParts, prepare, splitPatch, toolStats, verify } from "./review";
 
 const head = "1234567890abcdef";
 const changes = "++ Évidence\n".repeat(2200);
@@ -88,6 +88,16 @@ describe("review coverage", () => {
       const report = { type: "result", structured_output: { ...clean.structured_output, ...result } };
       expect(() => verify(dir, count, [...reads, report], head)).toThrow("incomplete");
     }
+  });
+
+  test("incomplete reviews expose only known tool counts", () => {
+    const permission_denials = [
+      { tool_name: "Bash", tool_input: { command: "secret" } },
+      { tool_name: "private" },
+    ];
+    const failure = { type: "result", permission_denials };
+    expect(toolStats([...reads, failure])).toBe("Read × 3, Bash × 0 (1 denied)");
+    expect(() => verify(dir, count, [...reads, failure], head)).toThrow("1 denied");
   });
 
   test("checks are plain text in the job summary", () => {

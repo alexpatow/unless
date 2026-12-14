@@ -55,6 +55,7 @@ type Message = {
   type: string;
   message?: { content?: readonly Block[] | string };
   structured_output?: Result;
+  permission_denials?: { tool_name: string }[];
 };
 
 // The pinned action saves SDK messages locally even with public output disabled.
@@ -91,29 +92,41 @@ function plain(text: string) {
     .replaceAll("@", "@\u200b");
 }
 
+// Report only known tool names and counts. Arguments, results and unknown names stay private.
+export function toolStats(messages: Message[]) {
+  const calls = messages.flatMap(({ type, message }) =>
+    type === "assistant" && Array.isArray(message?.content) ? message.content : [],
+  );
+  const denied = messages.findLast(({ type }) => type === "result")?.permission_denials ?? [];
+  const stats = [];
+  for (const name of [
+    "Read",
+    "Grep",
+    "Glob",
+    "Agent",
+    "Bash",
+    "mcp__github_inline_comment__create_inline_comment",
+  ]) {
+    const n = calls.filter((b) => b.type === "tool_use" && b.name === name).length;
+    const rejected = denied.filter((d) => d.tool_name === name).length;
+    if (n || rejected) stats.push(`${name} × ${n}` + (rejected ? ` (${rejected} denied)` : ""));
+  }
+  return stats.join(", ");
+}
+
 export function verify(dir: string, count: number, messages: Message[], head: string) {
   if (!Number.isSafeInteger(count) || count < 1) throw Error("Review incomplete. Invalid part count.");
   const missing = missingParts(dir, count, messages);
   if (missing.length) throw Error(`Review incomplete. Missing full reads of ${missing.join(", ")}.`);
   const result = messages.findLast((event) => event.type === "result")?.structured_output;
-  if (!result?.complete || !result.checks.some((check) => check.trim())) {
+  if (!result?.complete)
+    throw Error(`Review incomplete. Claude did not confirm completion. ${toolStats(messages)}`);
+  if (!result.checks.some((check) => check.trim())) {
     throw Error("Review incomplete. No completed checks were returned.");
   }
   const checks = result.checks.filter((check) => check.trim()).map((check) => `<li>${plain(check)}</li>`);
-  // Only surface counts for known tools. Arguments and results stay on the runner.
-  const calls = messages.flatMap(({ type, message }) =>
-    type === "assistant" && Array.isArray(message?.content) ? message.content : [],
-  );
-  const tools = ["Read", "Grep", "Glob", "Agent", "Bash", "mcp__github_inline_comment__create_inline_comment"]
-    .map(
-      (name) =>
-        [name, calls.filter((block) => block.type === "tool_use" && block.name === name).length] as const,
-    )
-    .filter(([, n]) => n)
-    .map(([name, n]) => `${name} × ${n}`)
-    .join(", ");
   const coverage = `Read ${count}/${count} patch parts for \`${head.slice(0, 12)}\`.`;
-  return `${coverage} ${tools}\n\n<ul>\n${checks.join("\n")}\n</ul>\n`;
+  return `${coverage} ${toolStats(messages)}\n\n<ul>\n${checks.join("\n")}\n</ul>\n`;
 }
 
 function required(key: string) {
