@@ -1,43 +1,8 @@
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { execFileSync } from "node:child_process";
-
-// A single large gh pr diff can be shortened before the model sees it.
-// Keep sequential parts below Read's line and token limits.
-export function splitPatch(diff: string) {
-  const parts: string[] = [];
-  let part = "";
-  let lines = 0;
-  let bytes = 0;
-  // Read can also shorten individual long lines, even in a small file.
-  for (const [line] of diff.matchAll(/[^\n]{1,950}\n?|\n/gu)) {
-    const size = Buffer.byteLength(line);
-    if (part && (lines >= 1000 || bytes + size > 16_000 || !part.endsWith("\n"))) {
-      parts.push(part);
-      part = "";
-      lines = bytes = 0;
-    }
-    part += line;
-    lines++;
-    bytes += size;
-  }
-  if (part) parts.push(part);
-  if (!parts.length) throw Error("Review incomplete. No diff was available.");
-  return parts;
-}
 
 function endMarker(dir: string, name: string) {
   return `End of review part ${basename(dir)}/${name}`;
-}
-
-export function prepare(diff: string, temp: string) {
-  const parts = splitPatch(diff);
-  const dir = mkdtempSync(join(temp, "unless-review-"));
-  for (const [index, part] of parts.entries()) {
-    const name = `${index + 1}.patch`;
-    writeFileSync(join(dir, name), part + "\n" + endMarker(dir, name) + "\n");
-  }
-  return { dir, count: parts.length };
 }
 
 type Block = {
@@ -50,7 +15,7 @@ type Block = {
   content?: unknown;
 };
 
-type Result = { complete: boolean; checks: string[]; blocker?: string };
+type Result = { complete: boolean; checks: string[]; findings: string[]; blocker?: string };
 type Message = {
   type: string;
   message?: { content?: readonly Block[] | string };
@@ -127,9 +92,16 @@ export function verify(dir: string, count: number, messages: Message[], head: st
   if (!result.checks.some((check) => check.trim())) {
     throw Error("Review incomplete. No completed checks were returned.");
   }
-  const checks = result.checks.filter((check) => check.trim()).map((check) => `<li>${plain(check)}</li>`);
+  const list = (items: string[]) =>
+    "<ul>\n" +
+    items
+      .filter((item) => item.trim())
+      .map((item) => `<li>${plain(item)}</li>`)
+      .join("\n") +
+    "\n</ul>";
+  const findings = result.findings.length ? list(result.findings) : "No new findings.";
   const coverage = `Read ${count}/${count} patch parts for \`${head.slice(0, 12)}\`.`;
-  return `${coverage} ${toolStats(messages)}\n\n<ul>\n${checks.join("\n")}\n</ul>\n`;
+  return `${coverage} ${toolStats(messages)}\n\n### Findings\n\n${findings}\n\n### Checks\n\n${list(result.checks)}\n`;
 }
 
 function required(key: string) {
@@ -138,17 +110,7 @@ function required(key: string) {
   return value;
 }
 
-if (import.meta.main && process.argv[2] === "prepare") {
-  const range = `${required("BASE_SHA")}...${required("HEAD_SHA")}`;
-  const diff = execFileSync("git", ["diff", "--no-color", "--no-ext-diff", "--no-textconv", range, "--"], {
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  const { dir, count } = prepare(diff, required("RUNNER_TEMP"));
-  appendFileSync(required("GITHUB_OUTPUT"), `dir=${dir}\ncount=${count}\n`);
-}
-
-if (import.meta.main && process.argv[2] === "verify") {
+if (import.meta.main) {
   const dir = required("PATCH_DIR");
   const count = Number(required("PART_COUNT"));
   const messages = JSON.parse(readFileSync(required("EXECUTION_FILE"), "utf8"));

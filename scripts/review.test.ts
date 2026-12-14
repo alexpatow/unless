@@ -1,8 +1,38 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { missingParts, prepare, splitPatch, toolStats, verify } from "./review";
+import { missingParts, toolStats, verify } from "./review";
+
+// Run the workflow's actual preparation step. Only the git diff input is synthetic.
+const workflow = Bun.YAML.parse(
+  readFileSync(join(import.meta.dir, "../.github/workflows/claude-code-review.yml"), "utf8"),
+) as {
+  jobs: { "claude-review": { steps: { id?: string; run: string }[] } };
+};
+const patch = workflow.jobs["claude-review"].steps.find((step) => step.id === "patch")!;
+const temp = mkdtempSync(join(tmpdir(), "unless-coverage-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+function prepare(diff: string) {
+  const output = join(temp, "output");
+  writeFileSync(join(temp, "input"), diff);
+  writeFileSync(output, "");
+  execFileSync("bash", ["-ec", 'git() { cat "$RUNNER_TEMP/input"; }\n' + patch.run], {
+    env: { PATH: process.env.PATH, RUNNER_TEMP: temp, GITHUB_OUTPUT: output },
+    stdio: "pipe",
+  });
+  const result = Object.fromEntries(
+    readFileSync(output, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => line.split("=")),
+  );
+  const dir = result.dir;
+  const count = Number(result.count);
+  return { dir, count };
+}
 
 const head = "1234567890abcdef";
 const changes = "++ Évidence\n".repeat(2200);
@@ -24,7 +54,7 @@ function read(dir: string, number: number, offset = 1) {
 
 const clean = {
   type: "result",
-  structured_output: { complete: true, checks: ["A stale write returns a conflict."] },
+  structured_output: { complete: true, findings: [], checks: ["A stale write returns a conflict."] },
 };
 
 test("patch splitting is lossless, bounded by bytes and lines and rejects an empty diff", () => {
@@ -34,7 +64,11 @@ test("patch splitting is lossless, bounded by bytes and lines and rejects an emp
     "-before\n+after",
     "+" + "X".repeat(40000) + "\n",
   ]) {
-    const parts = splitPatch(diff);
+    const { dir, count } = prepare(diff);
+    const parts = Array.from({ length: count }, (_, i) => {
+      const part = readFileSync(join(dir, i + 1 + ".patch"), "utf8");
+      return part.slice(0, part.lastIndexOf("\nEnd of review part "));
+    });
     expect(parts.join("")).toBe(diff);
     for (const part of parts) {
       expect(part.split("\n").every((line) => line.length <= 1900)).toBe(true);
@@ -42,13 +76,12 @@ test("patch splitting is lossless, bounded by bytes and lines and rejects an emp
       expect(part.trimEnd().split("\n").length).toBeLessThanOrEqual(1000);
     }
   }
-  expect(() => splitPatch("")).toThrow("No diff");
+  expect(() => prepare("")).toThrow("No diff");
 });
 
 describe("review coverage", () => {
-  const { dir, count } = prepare(changes, tmpdir());
+  const { dir, count } = prepare(changes);
   const reads = Array.from({ length: count }, (_, i) => read(dir, i + 1)).flat();
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   test("a complete review may legitimately have no findings", () => {
     const summary = verify(dir, count, [...reads, clean], head);
@@ -56,6 +89,7 @@ describe("review coverage", () => {
     expect(summary).toContain(head.slice(0, 12));
     expect(summary).toContain("Read × 3");
     expect(summary).toContain("A stale write");
+    expect(summary).toContain("No new findings.");
     expect(summary).not.toContain("Évidence");
   });
 
@@ -105,6 +139,7 @@ describe("review coverage", () => {
       type: "result",
       structured_output: {
         complete: false,
+        findings: [],
         checks: ["private"],
         blocker: "Cannot list feedback.\n::warning::##[test]",
       },
@@ -114,12 +149,17 @@ describe("review coverage", () => {
     );
   });
 
-  test("checks are plain text in the job summary", () => {
+  test("the job summary preserves findings separately from checks and escapes both", () => {
     const response = {
       type: "result",
-      structured_output: { complete: true, checks: ["</li> @user"] },
+      structured_output: {
+        complete: true,
+        findings: ["src/lib.rs:7 <stale write>"],
+        checks: ["</li> @user"],
+      },
     };
     const summary = verify(dir, count, [...reads, response], head);
+    expect(summary).toContain("src/lib.rs:7 &lt;stale write&gt;");
     expect(summary).toContain("&lt;/li&gt;");
     expect(summary).not.toContain("@user");
   });
