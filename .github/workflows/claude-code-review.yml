@@ -43,6 +43,9 @@ jobs:
 
       - name: Review the exact PR head
         id: review
+        env:
+          # Finish the independent review before returning the structured result.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         uses: anthropics/claude-code-action@c84e279f859e2591391e95bd309286eb111c345f # v1.0.284
         with:
           github_token: ${{ github.token }}
@@ -57,7 +60,8 @@ jobs:
             Use Read in the main session on each file in ${{ steps.patch.outputs.dir }} from 1.patch through
             ${{ steps.patch.outputs.count }}.patch in full, in order. These are consecutive parts
             of one diff. Check the surrounding code, callers, tests and history. Use Agent for
-            an independent review of the highest-risk path. Agents should report back to you privately.
+            an independent review of the highest-risk path. Ask it to report back privately.
+            Wait for its report and verify its findings before posting or returning a result.
 
             Trace concrete inputs, including edge cases that depend on state. Where relevant, try
             different roles, stale revisions, retries after partial failures, restarts, historical
