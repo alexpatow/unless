@@ -100,6 +100,20 @@ describe("review coverage", () => {
     expect(() => verify(dir, count, [...reads, failure], head)).toThrow("1 denied");
   });
 
+  test("a failed check names the blocker without printing the transcript or running log directives", () => {
+    const report = {
+      type: "result",
+      structured_output: {
+        complete: false,
+        checks: ["private"],
+        blocker: "Cannot list feedback.\n::warning::##[test]",
+      },
+    };
+    expect(() => verify(dir, count, [...reads, report], head)).toThrow(
+      "Cannot list feedback. : :warning: :## [test] Read × 3",
+    );
+  });
+
   test("checks are plain text in the job summary", () => {
     const response = {
       type: "result",

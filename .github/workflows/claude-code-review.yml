@@ -76,12 +76,13 @@ jobs:
 
             Return a short list of concrete checks with file names, inputs and observed behavior
             for the run summary. Set complete to true when the review is finished, even if it
-            finds no issues. If blocked, set it to false and identify the missing check.
+            finds no issues. If incomplete, set complete to false and explain the blocker in
+            one public sentence. Keep blocker empty on success. Never copy logs or credentials.
           claude_args: >-
             --model opus --effort high
             --add-dir "${{ steps.patch.outputs.dir }}"
             --allowedTools "Agent,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Grep,Glob"
-            --json-schema '{"type":"object","properties":{"complete":{"type":"boolean"},"checks":{"type":"array","items":{"type":"string"}}},"required":["complete","checks"]}'
+            --json-schema '{"type":"object","properties":{"complete":{"type":"boolean"},"blocker":{"type":"string"},"checks":{"type":"array","items":{"type":"string"}}},"required":["complete","blocker","checks"]}'
 
       - name: Check review coverage
         env:

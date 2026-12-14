@@ -50,7 +50,7 @@ type Block = {
   content?: unknown;
 };
 
-type Result = { complete: boolean; checks: string[] };
+type Result = { complete: boolean; checks: string[]; blocker?: string };
 type Message = {
   type: string;
   message?: { content?: readonly Block[] | string };
@@ -119,8 +119,11 @@ export function verify(dir: string, count: number, messages: Message[], head: st
   const missing = missingParts(dir, count, messages);
   if (missing.length) throw Error(`Review incomplete. Missing full reads of ${missing.join(", ")}.`);
   const result = messages.findLast((event) => event.type === "result")?.structured_output;
-  if (!result?.complete)
-    throw Error(`Review incomplete. Claude did not confirm completion. ${toolStats(messages)}`);
+  if (result?.complete !== true) {
+    const blocker = result?.blocker?.trim() || "Claude did not confirm completion.";
+    const reason = plain(blocker).replaceAll("::", ": :").replaceAll("##[", "## [").slice(0, 240);
+    throw Error(`Review incomplete. ${reason} ${toolStats(messages)}`);
+  }
   if (!result.checks.some((check) => check.trim())) {
     throw Error("Review incomplete. No completed checks were returned.");
   }
