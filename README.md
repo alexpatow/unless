@@ -45,3 +45,6 @@ temporary volume. `mise tasks` lists the commands.
 
 For automatic pull request reviews, install the Claude GitHub App on the
 repository and set the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`.
+Claude comments directly on non-draft pull requests from this repository.
+The workflow then checks patch coverage and lists the scenarios Claude
+examined in the run summary.
